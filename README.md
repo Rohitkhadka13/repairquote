@@ -1,0 +1,80 @@
+# RepairQuote
+
+RepairQuote helps smartphone owners in Nepal request indicative repair estimates from local repair shops before visiting them.
+
+> **Status: Stage 0 — product and architecture documentation.** No application code exists yet. The Flutter and FastAPI projects are planned for Stage 1.
+
+## Product promise
+
+Know the estimated repair cost before visiting multiple repair shops.
+
+Estimates are not guaranteed final prices. A physical inspection may change the price, and customers must approve any additional cost before work proceeds. RepairQuote does not verify shops, certify parts, guarantee repairs, process payments, or provide warranties in the MVP.
+
+## Locked MVP decisions
+
+- One Flutter Android app with consumer and shop-owner experiences.
+- Requests are broadcast to approved shops serving the request's area and repair category.
+- Shops must be manually approved before quoting.
+- Email + password authentication; phone is optional.
+- English-first UI with internationalization scaffolding.
+- FastAPI modular monolith and PostgreSQL.
+- Quote changes are immutable revisions with explicit customer approval.
+- Customer identity and contact details remain hidden from shops until acceptance with consent.
+- Administration is CLI-only in the MVP: catalogue seeding, shop approval, expiry processing, admin bootstrap.
+- No AI, reviews, payments, chat, push notifications, maps, Redis, Celery, or admin UI in the MVP.
+
+## Planned repository layout
+
+```text
+repairquote/
+├── mobile/                   # Flutter Android app (Stage 1+)
+├── backend/                  # FastAPI modular monolith (Stage 1+)
+├── docs/                     # Product, architecture, security, API, testing
+├── infra/                    # Local compose, proxy config, operational scripts (Stage 1+)
+└── .github/workflows/        # CI (Stage 1+)
+```
+
+Only documentation exists at Stage 0. Empty application folders are intentionally not created.
+
+## Documentation
+
+| Document | Purpose |
+|---|---|
+| [Product requirements](docs/product/product_requirements.md) | Product scope, users, requirements, metrics, non-goals |
+| [User journeys](docs/product/user_journeys.md) | Consumer, shop, admin, and failure journeys |
+| [Wireframes](docs/product/wireframes.md) | Low-fidelity screen and state plan |
+| [System design](docs/architecture/system_design.md) | Architecture, components, data flows, deployment |
+| [Repository structure](docs/architecture/repository_structure.md) | Planned Flutter and backend trees, layer rules |
+| [Architecture decisions](docs/architecture/architecture_decisions.md) | Key decisions and trade-offs |
+| [Database schema](docs/database/database_schema.md) | ER model, constraints, indexes, retention |
+| [API contracts](docs/api/api_contracts.md) | Endpoints, conventions, errors, state transitions |
+| [Security design](docs/security/security_design.md) | Auth, API/database/upload security, threat model |
+| [Test strategy](docs/testing/test_strategy.md) | Test layers, security matrix, CI, manual QA |
+| [Setup](docs/development/setup.md) | Planned local environment and commands |
+| [Coding standards](docs/development/coding_standards.md) | Dart, Python, API, security conventions |
+| [Roadmap](docs/development/roadmap.md) | Stage tasks, estimates, acceptance gates |
+| [Zero-budget assessment](docs/development/zero_budget_assessment.md) | Free-tier limits, costs, spend sequence |
+| [Development log](docs/development/development_log.md) | Stage status and decisions |
+
+## Technology
+
+- Flutter, Dart, BLoC, GoRouter, Dio, Freezed, json_serializable, GetIt, flutter_secure_storage
+- Python, FastAPI, Pydantic v2, SQLAlchemy 2.x, PostgreSQL, Alembic
+- pytest, HTTPX, Ruff, mypy
+- Docker Compose for local PostgreSQL
+- GitHub Actions for CI
+
+Use current stable, mutually compatible versions. Lock dependency versions and verify package maintenance before adding them.
+
+## Non-negotiable security rules
+
+- Authorize every object and action on the server.
+- Never trust roles, user IDs, ownership, totals, or statuses supplied by clients.
+- Store refresh tokens hashed; keep access tokens in memory on mobile.
+- Validate uploads by content, limit size and pixels, strip metadata, re-encode, store privately, and serve through authenticated endpoints.
+- Do not claim a shop or part is verified without evidence and a real process.
+- Do not commit secrets, production data, or customer photos.
+
+## Development stages
+
+Stage 0 documentation is the current stage. Stage 1 creates the Flutter/FastAPI foundations. See the roadmap in the product requirements and the development log for sequencing.

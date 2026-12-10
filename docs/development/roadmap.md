@@ -1,0 +1,122 @@
+# RepairQuote — Development Roadmap
+
+- **Status:** Stage 0 baseline
+- **Last updated:** 2026-12-10
+- **Assumption:** 2–3 focused hours per day, AI-assisted implementation, mandatory human review
+
+## 1. Estimates
+
+| Stage | Focus | Done when | Estimate |
+|---|---|---|---|
+| 0 | Decisions and documentation | Docs reviewed; blocking decisions locked | 2–4 days |
+| 1 | Foundations | Repo, PostgreSQL, FastAPI skeleton, Flutter skeleton, CI, health checks, migrations | 3–5 days |
+| 2 | Authentication and users | Register/login/refresh/logout/session restore, token security, router guards, tests | 6–8 days |
+| 3 | Catalogue | Brands, models, categories, districts, areas, seeds, pickers | 2–3 days |
+| 4 | Repair requests | Draft/submit/cancel, image pipeline, wizard, list/detail, access tests | 6–8 days |
+| 5 | Shop onboarding and inbox | Business profile, approval, service areas/categories, inbox eligibility | 5–7 days |
+| 6 | Quotes and comparison | Submit/withdraw/revision, acceptance, revision approval, notifications, comparison UI | 7–9 days |
+| 7 | Hardening and pilot | Security checks, backups, accessibility, low-end QA, signed APK, real-shop pilot | 7–10 days |
+
+**Total:** approximately 38–54 working days, or **10–14 weeks** at 2–3 hours/day, including a 20% buffer. The first complete end-to-end journey should be available around weeks 9–12.
+
+## 2. Stage 1 — Foundations
+
+1. Create `mobile/` with a minimal Flutter app; configure analysis options and formatting.
+2. Create `backend/` with a minimal FastAPI app, settings, structured logging, Problem Details, and health/readiness endpoints.
+3. Add PostgreSQL 16+ with Docker Compose, localhost-only binding, and named volume.
+4. Add Alembic with an initial baseline and role/bootstrap SQL.
+5. Add `.env.example`, local secrets workflow, and startup configuration validation.
+6. Add CI for backend format/lint/type/test/migration audit and Flutter format/analyze/test.
+7. Add Makefile or task scripts for common local commands.
+8. Update `setup.md` with commands actually executed.
+
+**Stage 1 acceptance:** clean clone → documented commands → API health 200 → Flutter app launches → CI green.
+
+## 3. Stage 2 — Authentication
+
+- Users and refresh-token tables; Argon2id; JWT service; refresh rotation/reuse detection.
+- Register, login, refresh, logout, logout-all, me, update profile, change password.
+- Login throttling, generic errors, suspension checks.
+- Flutter secure storage, AuthBloc, Dio refresh interceptor, router guards, login/register screens.
+- Auth unit/integration/security tests.
+- Email-sender abstraction; password reset/verification only when email provider is configured.
+
+**Acceptance:** session restores after app restart; refresh rotation works; reuse revokes family; logging out clears state; tests pass.
+
+## 4. Stage 3 — Catalogue
+
+- Brands, models, categories, districts, areas tables.
+- Versioned seed fixtures; idempotent CLI.
+- Public catalogue endpoints and search limits.
+- Flutter models, searchable brand/model picker, category/area selectors.
+
+**Acceptance:** user can select a seeded model and area; unlisted model fallback works; catalogue changes are seed/CLI-only.
+
+## 5. Stage 4 — Repair requests and images
+
+- Request schema with client UUID, draft editing, submit, cancel, 14-day expiry.
+- Image upload pipeline: limits, content verification, re-encode, EXIF stripping, private storage, authenticated serving.
+- Flutter wizard, draft resume, photo picker/compression, upload retry, request list/detail.
+- IDOR, upload, and duplicate-submission tests.
+
+**Acceptance:** a consumer submits a request with up to three photos; another user cannot access any part of it; draft survives app restart.
+
+## 6. Stage 5 — Shop onboarding and inbox
+
+- Business, member, location, service-area, category tables.
+- Create pending business; owner-only profile/categories/areas; operator CLI approval/suspension.
+- Shop eligibility query: active business, matching area/category, open request, own-member exclusion.
+- Flutter onboarding, pending state, dashboard, inbox, request detail.
+- Authorization tests for pending, suspended, ineligible, and own-member cases.
+
+**Acceptance:** pending/suspended shops cannot quote; approved shop sees only eligible open requests and no customer identity.
+
+## 7. Stage 6 — Quotes and comparison
+
+- Quote schema, server totals, submit/withdraw, revisions, status history.
+- Acceptance transaction with row locks and unique accepted quote.
+- Contact consent and contact reveal rules.
+- Expiry enforcement and CLI expiry job.
+- In-app notifications.
+- Flutter quote form, comparison, detail, acceptance sheet, revision approval, shop quote history.
+- Concurrency, IDOR, immutability, and revision tests.
+
+**Acceptance:** complete consumer → request → shop quote → compare → accept → revision journey works; one accepted quote maximum; no silent changes.
+
+## 8. Stage 7 — Hardening and pilot
+
+- Rate/body limits, headers, docs exposure, CORS check.
+- Backup and restore drill.
+- Dependency audit and secret scan.
+- Accessibility and 200% text pass.
+- Entry-level Android/slow-network QA.
+- Signed APK and installation instructions.
+- Onboard 3–5 shops; seed catalogue; run 20–30 requests over four weeks.
+- Measure time-to-first-quote, response rate, acceptance rate, revisions, and incidents.
+
+## 9. Scope cut order
+
+If schedule slips, defer in this order:
+
+1. In-app notifications.
+2. Draft-resume polish.
+3. Separate shop profile screen.
+4. Admin reports.
+5. Image thumbnails.
+
+Never cut:
+
+- authorization tests;
+- upload validation/metadata stripping;
+- database constraints;
+- token rotation/reuse detection;
+- backups and restore verification;
+- estimate disclaimers and contact consent.
+
+## 10. Review gates
+
+- End of Stage 1: architecture and setup review.
+- End of Stage 2: auth/threat review.
+- End of Stage 4: upload and IDOR review.
+- End of Stage 6: full authorization matrix and quote state-machine review.
+- Before pilot: go-live security checklist and manual end-to-end test.

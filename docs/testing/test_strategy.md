@@ -1,0 +1,233 @@
+# RepairQuote — Test Strategy
+
+- **Status:** Stage 0 baseline
+- **Last updated:** 2026-12-10
+- **Applies to:** FastAPI backend, Flutter Android app, database, security flows
+
+## 1. Principles
+
+- Test behavior and boundaries, not implementation details.
+- Use a real PostgreSQL database for backend integration/security tests; never SQLite.
+- Security-critical paths receive explicit, repeatable tests.
+- Tests must run in CI and locally with documented commands.
+- Test data is synthetic; no real customer photos, phone numbers, emails, or shop data.
+- Do not claim tests pass until they have actually been executed.
+
+## 2. Quality gates
+
+A feature is complete only when:
+
+- server-side validation and authorization are tested;
+- database constraints and migration behavior are tested;
+- client loading, empty, error, and success states are tested;
+- relevant security cases pass;
+- formatting, lint, type checks, and dependency audits pass;
+- API and documentation changes are included.
+
+## 3. Backend testing
+
+### 3.1 Unit tests
+
+- Authorization policy functions for every role/object combination.
+- Request and quote state machines.
+- Quote revision rules and acceptance idempotency.
+- Expiry calculations with deterministic clock injection.
+- Money/total validation (integer NPR).
+- Refresh-token rotation, reuse detection, logout, and family revocation.
+- Argon2id verification and login throttling.
+- Image validation/re-encoding policy.
+- Problem-details mapping and redaction.
+- Input bounds and validation edge cases.
+
+### 3.2 Integration tests
+
+Use FastAPI TestClient/HTTPX against a real PostgreSQL test database.
+
+- Register → login → refresh → logout.
+- Session restore, suspension, password change revocation.
+- Draft → image upload → submit → cancel.
+- Client request UUID retry returns one draft.
+- Shop onboarding, pending approval, activation, suspension.
+- Shop inbox eligibility by area, category, request status, own-member exclusion.
+- Quote submission, comparison visibility, withdrawal, decline, expiry.
+- Quote acceptance closes other quotes and sets request accepted.
+- Revision before acceptance and post-inspection revision approval/decline.
+- Notifications and read state.
+- Image authorization before/after request closure.
+- Pagination and filtering.
+- Invalid/duplicate/unknown fields rejected.
+
+### 3.3 Database and migration tests
+
+- Fresh database upgrades to head successfully.
+- `alembic check` detects no model drift.
+- One accepted quote per request enforced under concurrency.
+- One open quote per business/request enforced.
+- One active owner per business enforced.
+- Device model/custom label XOR constraint.
+- Non-negative amounts, duration range, expiry rules.
+- Append-only history tables reject app-role update/delete.
+- Seed commands are idempotent.
+- Anonymization/deletion rules preserve required records.
+- FK cascade/restrict behavior matches the schema document.
+
+### 3.4 Security tests
+
+Mandatory cases:
+
+1. User A cannot read User B’s request, quote, or image.
+2. Shop A cannot view or modify Shop B’s quote.
+3. A consumer cannot submit a quote.
+4. A shop cannot accept its own quote.
+5. A shop cannot quote outside its service areas/categories.
+6. A shop cannot quote its own member’s request.
+7. Expired access tokens are rejected.
+8. Reused revoked refresh tokens revoke the family.
+9. Logout and password change revoke the intended sessions.
+10. Ineligible shops receive 404 for requests/images.
+11. Oversized/malformed/fake-extension/bomb uploads are rejected.
+12. Duplicate submissions do not create duplicate requests/quotes.
+13. Concurrent acceptance attempts produce exactly one accepted quote.
+14. Accepted quotes cannot be silently modified; revisions require approval.
+15. Customer contact is hidden before acceptance and without consent.
+16. Non-selected shop image access is revoked when the request closes.
+17. Errors and logs do not expose SQL, tokens, emails, or phones.
+18. Rate limits return 429 with `Retry-After`.
+
+### 3.5 Contract and performance smoke
+
+- Validate response schemas against generated OpenAPI.
+- Optionally run Schemathesis against the API schema.
+- Smoke-test seeded list/detail endpoints.
+- Verify request-size, pagination, upload, and body limits.
+- Verify acceptance/locking behavior with concurrent clients.
+
+## 4. Flutter testing
+
+### Unit
+
+- JSON serialization/deserialization and enum mapping.
+- Money/date/area formatting.
+- Validators, including custom device labels, passwords, and quote amounts.
+- Problem-details to user-failure mapping.
+- Token/session state rules.
+
+### Repository
+
+Use mock Dio/HTTP clients.
+
+- Success and field errors.
+- Timeout, offline, 401, 403, 404, 409, 429, 500.
+- Malformed and unexpected response bodies.
+- Image upload success/failure and retry.
+- Refresh flow and single-flight behavior.
+
+### BLoC/Cubit
+
+- Auth restore/login/logout/refresh failure.
+- Request wizard steps, validation, draft resume.
+- Image add/remove/upload failure.
+- Quote comparison and sorting.
+- Acceptance confirmation and contact consent.
+- Revision approval/decline.
+- Pending/suspended shop states.
+- No duplicate submit while in flight.
+
+### Widget
+
+- Login/registration field errors and loading.
+- Device picker/search.
+- Photo picker states.
+- Quote cards and part-quality info sheet.
+- Acceptance confirmation sheet.
+- Empty, loading, error, and retry states.
+- 200% text scale and small screen layouts.
+- Status communicated by text, not colour alone.
+
+### Navigation
+
+- Unauthenticated redirect to login.
+- Authenticated deep-link handling without exposing tokens.
+- Shop pending/approved guards.
+- Back-stack behavior after logout.
+- Expired-session redirect.
+- Acceptance deep link still enforces server authorization.
+
+### Integration
+
+Maintain one or two `integration_test` flows against a seeded test API:
+
+- Consumer: register → draft → photos → submit → view quote → accept.
+- Shop: pending → approved → inbox → quote → revision.
+
+Emulator integration tests may run in a separate CI workflow or locally; do not block fast PR checks on them.
+
+## 5. Test environments and data
+
+- PostgreSQL service container in CI, matching the production major version.
+- Database schema created via Alembic, not `create_all`.
+- Factories/fixtures for users, businesses, catalog, requests, and quotes.
+- Truncate or transaction-rollback between tests; avoid cross-test ordering.
+- Inject a fixed clock for expiry tests.
+- Seed deterministic catalogue fixtures.
+- No production data or real personal information.
+- Tests that assert logs use captured log records and verify redaction.
+
+## 6. CI pipeline
+
+### Backend
+
+```bash
+uv sync --frozen
+ruff format --check
+ruff check
+mypy
+alembic upgrade head
+alembic check
+pytest tests/unit tests/integration tests/security
+pip-audit
+```
+
+### Flutter
+
+```bash
+flutter pub get
+dart format --set-exit-if-changed .
+flutter analyze
+flutter test
+```
+
+Additional:
+
+- Build a debug APK on main/release branches.
+- Keep integration tests in a separate workflow.
+- Commit lockfiles.
+- Run dependency review/update tooling regularly.
+- Never store production secrets in CI logs.
+
+## 7. Manual QA before pilot
+
+- Entry-level Android device and 360×640 screen.
+- Slow network, offline transition, timeout, retry.
+- App kill/restart with an active draft.
+- Double-tap submit; verify no duplicate.
+- Session expiry during a form.
+- Image permission denial, large file, unsupported format.
+- 200% text scale and screen-reader pass.
+- Pending, active, and suspended shop states.
+- Quote expiry and revision approval.
+- Concurrent accept simulation.
+- Backup restore and log-redaction review.
+- Full journey with a real shop owner.
+
+## 8. Coverage and review
+
+- High branch coverage for authorization policies and quote state transitions.
+- High coverage for authentication, uploads, request lifecycle, and acceptance.
+- Do not use a single global coverage number as a quality claim.
+- Review tests for meaningful assertions, not just execution.
+- Add a regression test for every security or correctness bug.
+
+## 9. Status
+
+No tests have been implemented or executed. This document defines the required strategy for Stages 1–7.

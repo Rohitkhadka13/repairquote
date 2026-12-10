@@ -1,0 +1,302 @@
+# RepairQuote — Database Schema and Data Rules
+
+- **Status:** Stage 0 baseline
+- **Last updated:** 2026-12-10
+- **Database:** PostgreSQL 16+
+- **Migration tool:** Alembic
+
+## 1. Principles
+
+- Normalize operational data; use lookup tables for catalogue and locations.
+- Enforce critical invariants in both the service layer and database.
+- Retain requests, quotes, and audit history; anonymize users rather than hard-deleting them.
+- Use UUID primary keys for user-facing entities and `timestamptz` in UTC.
+- Store money as integer Nepalese rupees in the MVP.
+- Never store raw refresh tokens, passwords, image bytes, or secrets in the primary database.
+- No Row-Level Security in the MVP; use scoped queries, centralized policies, and least-privilege roles.
+
+## 2. ER diagram
+
+```mermaid
+erDiagram
+    USERS ||--o{ REFRESH_TOKENS : owns
+    USERS ||--o{ BUSINESS_MEMBERS : joins
+    USERS ||--o{ REPAIR_REQUESTS : creates
+    USERS ||--o{ QUOTES : creates
+    USERS ||--o{ NOTIFICATIONS : receives
+
+    BUSINESSES ||--o{ BUSINESS_MEMBERS : has
+    BUSINESSES ||--o{ BUSINESS_LOCATIONS : has
+    BUSINESSES ||--o{ BUSINESS_SERVICE_AREAS : serves
+    BUSINESSES ||--o{ BUSINESS_REPAIR_CATEGORIES : offers
+    BUSINESSES ||--o{ QUOTES : submits
+
+    DISTRICTS ||--o{ AREAS : contains
+    AREAS ||--o{ BUSINESS_LOCATIONS : located_in
+    AREAS ||--o{ BUSINESS_SERVICE_AREAS : served_area
+    AREAS ||--o{ REPAIR_REQUESTS : located_in
+
+    DEVICE_BRANDS ||--o{ DEVICE_MODELS : has
+    DEVICE_MODELS ||--o{ REPAIR_REQUESTS : about
+    REPAIR_CATEGORIES ||--o{ REPAIR_REQUESTS : categorized
+    REPAIR_CATEGORIES ||--o{ BUSINESS_REPAIR_CATEGORIES : offered
+
+    REPAIR_REQUESTS ||--o{ REPAIR_REQUEST_IMAGES : includes
+    REPAIR_REQUESTS ||--o{ REPAIR_REQUEST_STATUS_HISTORY : logs
+    REPAIR_REQUESTS ||--o{ QUOTES : receives
+
+    QUOTES ||--o{ QUOTE_STATUS_HISTORY : logs
+    QUOTES ||--o{ QUOTES : superseded_by
+```
+
+## 3. Tables
+
+### users
+
+| Column | Type / rule |
+|---|---|
+| `id` | UUID PK, `gen_random_uuid()` |
+| `email` | text, lowercase-normalized, nullable only after anonymization; unique among non-null values |
+| `password_hash` | text, nullable after account deletion/anonymization |
+| `full_name` | varchar(120) |
+| `phone` | varchar(20), optional, E.164-normalized when provided |
+| `status` | `active` or `suspended` |
+| `is_platform_admin` | boolean, default false; CLI-set only |
+| `email_verified_at` | timestamptz, nullable |
+| `failed_login_count` | smallint, default 0 |
+| `locked_until` | timestamptz, nullable |
+| `last_login_at` | timestamptz, nullable |
+| `created_at`, `updated_at` | timestamptz |
+| `deleted_at` | timestamptz, nullable; anonymization marker |
+
+No separate `user_profiles` table in the MVP. Add it only if profile data grows enough to justify a split.
+
+### refresh_tokens
+
+| Column | Type / rule |
+|---|---|
+| `id` | UUID PK |
+| `user_id` | FK users, `ON DELETE CASCADE` |
+| `token_hash` | char(64), unique; SHA-256 of raw token |
+| `family_id` | UUID; all rotations in a session family share it |
+| `issued_at`, `expires_at` | timestamptz |
+| `revoked_at` | timestamptz, nullable |
+| `replaced_by_id` | UUID FK refresh_tokens, nullable |
+| `platform` | varchar(40), optional client label |
+
+Raw refresh tokens are never stored.
+
+### districts and areas
+
+- `districts`: UUID, unique name, active flag.
+- `areas`: UUID, FK district, unique `(district_id, name)`, active flag, sort order.
+- Areas are curated; there is no GPS or precise customer address in the MVP.
+
+### device_brands and device_models
+
+- `device_brands`: UUID, unique name, slug, active flag, sort order.
+- `device_models`: UUID, FK brand, name, release year, active flag, unique `(brand_id, name)`.
+- Device rows are deactivated, not deleted while referenced.
+- No device images in the MVP.
+
+### repair_categories
+
+- UUID, unique name/slug, description, sort order, active flag.
+- Used both by requests and by shop category opt-ins.
+
+### businesses
+
+| Column | Type / rule |
+|---|---|
+| `id` | UUID PK |
+| `name` | varchar(120) |
+| `description` | varchar(1000), optional |
+| `phone` | varchar(20) |
+| `status` | `pending`, `active`, `suspended`, `closed` |
+| `created_by_user_id` | FK users, restrict |
+| `approved_by_user_id` | FK users, nullable, restrict |
+| `approved_at` | timestamptz, nullable |
+| `created_at`, `updated_at` | timestamptz |
+
+Active means manually reviewed, not legally verified. The UI must not call it “verified.”
+
+### business_members
+
+- UUID PK, business FK, user FK, role `owner` or `staff`, status `active` or `inactive`.
+- Unique `(business_id, user_id)`.
+- Partial unique index: one active owner per business:
+  `UNIQUE (business_id) WHERE role = 'owner' AND status = 'active'`.
+- MVP API supports one active owned business per user. Schema can support staff later; no invitation flow in the MVP.
+
+### business_locations
+
+- UUID PK, business FK, area FK, address line, landmark, primary flag.
+- MVP permits one primary location per business:
+  partial unique `(business_id) WHERE is_primary = true`.
+
+### business_service_areas
+
+- `(business_id, area_id)` composite PK.
+- Determinines which request areas the shop can see and quote.
+
+### business_repair_categories
+
+- `(business_id, repair_category_id)` composite PK.
+- Determines which repair categories the shop can see and quote.
+
+### repair_requests
+
+| Column | Type / rule |
+|---|---|
+| `id` | UUID PK |
+| `consumer_user_id` | FK users, restrict |
+| `client_request_id` | UUID, supplied by the client; unique `(consumer_user_id, client_request_id)` |
+| `device_model_id` | FK device_models, nullable, restrict |
+| `custom_device_label` | varchar(120), nullable |
+| `repair_category_id` | FK repair_categories, restrict |
+| `description` | varchar(2000) |
+| `area_id` | FK areas, restrict |
+| `status` | `draft`, `submitted`, `accepted`, `cancelled`, `expired` |
+| `created_at`, `updated_at` | timestamptz |
+| `submitted_at`, `cancelled_at`, `expired_at` | timestamptz, nullable |
+
+Constraints:
+
+- `CHECK (num_nonnulls(device_model_id, custom_device_label) = 1)`.
+- Description length and non-empty checks.
+- Unique `(consumer_user_id, client_request_id)` for network-retry idempotency.
+- No `accepted_quote_id` column; the accepted quote is found through the quote partial unique index, avoiding circular FKs.
+- Drafts expire/clean after 7 days; submitted requests expire after 14 days if unaccepted.
+
+### repair_request_images
+
+- UUID PK, request FK (`ON DELETE CASCADE` for retention cleanup), storage key unique, content type, byte size, width, height, SHA-256, position, created_at.
+- Unique `(request_id, position)`.
+- Application enforces maximum 3 images.
+- No original filename is stored or trusted.
+- Binary files live outside PostgreSQL.
+
+### quotes
+
+| Column | Type / rule |
+|---|---|
+| `id` | UUID PK |
+| `repair_request_id` | FK requests, restrict |
+| `business_id` | FK businesses, restrict |
+| `created_by_user_id` | FK users, restrict |
+| `revision_no` | integer >= 1; unique `(repair_request_id, business_id, revision_no)` |
+| `supersedes_quote_id` | UUID FK quotes, nullable; unique when not null |
+| `status` | `submitted`, `accepted`, `declined`, `withdrawn`, `expired`, `superseded`, `closed` |
+| `labour_cost_npr` | integer >= 0 |
+| `parts_cost_npr` | integer >= 0 |
+| `total_cost_npr` | generated stored: labour + parts |
+| `part_quality` | `original_service_pack`, `refurbished`, `aftermarket`, `compatible`, `unspecified` |
+| `estimated_days_min` | smallint >= 1 |
+| `estimated_days_max` | smallint >= min, both required |
+| `expires_at` | timestamptz |
+| `warranty_days` | smallint, nullable, >= 0 |
+| `warranty_text` | varchar(500), optional |
+| `notes` | varchar(1000), optional |
+| `conditions` | varchar(1000), optional |
+| `viewed_at` | timestamptz, nullable |
+| `accepted_at` | timestamptz, nullable |
+| `declined_at`, `withdrawn_at` | timestamptz, nullable |
+| `share_phone` | boolean, default false; meaningful after acceptance |
+| `contact_share_consent_at` | timestamptz, nullable |
+| `created_at`, `updated_at` | timestamptz |
+
+Critical indexes:
+
+```sql
+-- One open quote per business/request
+CREATE UNIQUE INDEX ux_quotes_open_per_shop
+  ON quotes (repair_request_id, business_id)
+  WHERE status = 'submitted';
+
+-- One accepted quote per request
+CREATE UNIQUE INDEX ux_quotes_accepted_per_request
+  ON quotes (repair_request_id)
+  WHERE status = 'accepted';
+
+-- A quote can have at most one successor
+CREATE UNIQUE INDEX ux_quotes_single_successor
+  ON quotes (supersedes_quote_id)
+  WHERE supersedes_quote_id IS NOT NULL;
+```
+
+Constraints:
+
+- Amounts are non-negative; total generated by PostgreSQL.
+- `estimated_days_max >= estimated_days_min`.
+- `expires_at` must be after submission/creation in service validation.
+- No client-supplied total.
+- A revision cannot reference itself.
+- Accepted quotes do not “expire” after acceptance; expiry enforcement applies to submitted quotes.
+- No quote draft state in the MVP.
+
+### quote_status_history
+
+- UUID PK, quote FK, from_status nullable, to_status, actor_user_id nullable (null = system), reason varchar(500), created_at.
+- Append-only; app role has `INSERT`/`SELECT` only.
+
+### repair_request_status_history
+
+- UUID PK, request FK, from_status, to_status, actor_user_id nullable, reason, created_at.
+- Append-only.
+
+### notifications
+
+- UUID PK, user FK (`ON DELETE CASCADE`), type, title, body, JSON data, read_at nullable, created_at.
+- Types: quote submitted, quote accepted, quote declined, quote revised, quote withdrawn, request cancelled, request expired.
+- In-app only; no email/push in the MVP.
+
+## 4. Data ownership and access
+
+- Repair requests belong to the consumer who created them.
+- Quotes belong to the business that submitted them, but visibility is governed by request ownership and business eligibility.
+- Shop members see only their own business records.
+- Operators have no routine need to view photos or customer contact data; any support access must be logged and justified.
+- Non-selected shops lose access when a request closes.
+- Customer contact is returned to a shop only when the quote is accepted and `share_phone = true` with consent recorded.
+
+## 5. Cascades and deletion
+
+| Relationship | Behaviour |
+|---|---|
+| users → refresh_tokens | Cascade |
+| users → notifications | Cascade |
+| users → requests/quotes/businesses | Restrict; anonymize user instead |
+| requests → images | Cascade only for deliberate retention cleanup |
+| requests → quotes/history | Restrict |
+| quotes → history | Restrict/Cascade only for controlled cleanup; no normal hard delete |
+| businesses → quotes/requests | Restrict; close business instead of deleting |
+| catalogue → requests | Restrict; deactivate instead |
+
+## 6. Retention and anonymization
+
+- Abandoned drafts and images: delete after 7 days.
+- Cancelled/expired request images: delete after 90 days.
+- Deactivated users: revoke refresh tokens, null password hash, anonymize name/email/phone; retain de-identified request/quote records.
+- Expired refresh tokens: cleanup after the reuse-detection window.
+- Notifications: delete or archive after 90 days.
+- Logs: 30 days initially.
+- Exact legal retention periods require local legal review.
+
+## 7. Migration strategy
+
+- Every schema change is an Alembic revision.
+- Never edit production schemas manually.
+- Migrations run with a dedicated migrator role, not the runtime role.
+- Back up before migrations.
+- CI applies migrations to a fresh PostgreSQL database and checks for model drift.
+- Data migrations are explicit, tested, and reversible where practical.
+- Extensions and role/bootstrap SQL are documented separately from app migrations.
+
+## 8. RLS decision
+
+RLS is deferred. The application must enforce authorization regardless. If RLS is added later:
+
+- establish a per-transaction authenticated database identity with `SET LOCAL`;
+- add and test policies for every tenant-scoped table;
+- verify behaviour through pooled connections;
+- keep service-layer policies as defence in depth.
