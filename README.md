@@ -2,13 +2,57 @@
 
 RepairQuote helps smartphone owners in Nepal request indicative repair estimates from local repair shops before visiting them.
 
-> **Status: Stage 0 — product and architecture documentation.** No application code exists yet. The Flutter and FastAPI projects are planned for Stage 1.
+> **Status: Stage 1 — project foundations.** The Flutter app shell, FastAPI API shell, PostgreSQL roles, Alembic baseline, local tooling, tests, and CI exist. Product features begin in Stage 2.
 
 ## Product promise
 
 Know the estimated repair cost before visiting multiple repair shops.
 
 Estimates are not guaranteed final prices. A physical inspection may change the price, and customers must approve any additional cost before work proceeds. RepairQuote does not verify shops, certify parts, guarantee repairs, process payments, or provide warranties in the MVP.
+
+## Quick start
+
+Prerequisites: Flutter 3.50.3+, Android SDK, Python 3.13 via `uv`, Docker with Compose, and Git.
+
+```bash
+git clone <repository-url> repairquote
+cd repairquote
+
+cp .env.example .env
+cp backend/.env.example backend/.env
+
+docker compose --env-file .env -f infra/docker-compose.yml up -d db
+
+cd backend
+uv sync --frozen
+uv run alembic upgrade head
+uv run uvicorn app.main:app --reload --no-access-log
+```
+
+In another terminal:
+
+```bash
+curl http://127.0.0.1:8000/healthz
+curl http://127.0.0.1:8000/readyz
+
+cd mobile
+flutter pub get
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
+```
+
+`10.0.2.2` reaches the host from the Android emulator. Use the development machine's LAN address or a tunnel for a physical device. Debug builds allow cleartext HTTP for local development; release builds require HTTPS.
+
+Full instructions: [Setup](docs/development/setup.md).
+
+## Checks
+
+```bash
+make backend-lint      # Ruff format check, Ruff, mypy
+make backend-test      # pytest against PostgreSQL
+make mobile-check      # dart format check, flutter analyze, flutter test
+make mobile-build      # debug APK
+make check             # backend and mobile checks
+```
 
 ## Locked MVP decisions
 
@@ -23,18 +67,18 @@ Estimates are not guaranteed final prices. A physical inspection may change the 
 - Administration is CLI-only in the MVP: catalogue seeding, shop approval, expiry processing, admin bootstrap.
 - No AI, reviews, payments, chat, push notifications, maps, Redis, Celery, or admin UI in the MVP.
 
-## Planned repository layout
+## Repository layout
 
 ```text
 repairquote/
-├── mobile/                   # Flutter Android app (Stage 1+)
-├── backend/                  # FastAPI modular monolith (Stage 1+)
+├── mobile/                   # Flutter Android app
+├── backend/                  # FastAPI modular monolith and Alembic
 ├── docs/                     # Product, architecture, security, API, testing
-├── infra/                    # Local compose, proxy config, operational scripts (Stage 1+)
-└── .github/workflows/        # CI (Stage 1+)
+├── infra/                    # Local Compose, database bootstrap
+├── .github/workflows/        # CI
+├── Makefile
+└── .editorconfig
 ```
-
-Only documentation exists at Stage 0. Empty application folders are intentionally not created.
 
 ## Documentation
 
@@ -44,13 +88,13 @@ Only documentation exists at Stage 0. Empty application folders are intentionall
 | [User journeys](docs/product/user_journeys.md) | Consumer, shop, admin, and failure journeys |
 | [Wireframes](docs/product/wireframes.md) | Low-fidelity screen and state plan |
 | [System design](docs/architecture/system_design.md) | Architecture, components, data flows, deployment |
-| [Repository structure](docs/architecture/repository_structure.md) | Planned Flutter and backend trees, layer rules |
+| [Repository structure](docs/architecture/repository_structure.md) | Flutter and backend trees, layer rules |
 | [Architecture decisions](docs/architecture/architecture_decisions.md) | Key decisions and trade-offs |
 | [Database schema](docs/database/database_schema.md) | ER model, constraints, indexes, retention |
 | [API contracts](docs/api/api_contracts.md) | Endpoints, conventions, errors, state transitions |
 | [Security design](docs/security/security_design.md) | Auth, API/database/upload security, threat model |
 | [Test strategy](docs/testing/test_strategy.md) | Test layers, security matrix, CI, manual QA |
-| [Setup](docs/development/setup.md) | Planned local environment and commands |
+| [Setup](docs/development/setup.md) | Local environment, database roles, commands |
 | [Coding standards](docs/development/coding_standards.md) | Dart, Python, API, security conventions |
 | [Roadmap](docs/development/roadmap.md) | Stage tasks, estimates, acceptance gates |
 | [Zero-budget assessment](docs/development/zero_budget_assessment.md) | Free-tier limits, costs, spend sequence |
@@ -58,13 +102,11 @@ Only documentation exists at Stage 0. Empty application folders are intentionall
 
 ## Technology
 
-- Flutter, Dart, BLoC, GoRouter, Dio, Freezed, json_serializable, GetIt, flutter_secure_storage
-- Python, FastAPI, Pydantic v2, SQLAlchemy 2.x, PostgreSQL, Alembic
-- pytest, HTTPX, Ruff, mypy
+- Flutter 3.50.3 / Dart 3.14.3, BLoC, GoRouter, Dio, Freezed, json_serializable, GetIt, flutter_secure_storage, gen-l10n
+- Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2.x (sync), PostgreSQL 16, Alembic
+- pytest, Ruff, mypy, pip-audit
 - Docker Compose for local PostgreSQL
 - GitHub Actions for CI
-
-Use current stable, mutually compatible versions. Lock dependency versions and verify package maintenance before adding them.
 
 ## Non-negotiable security rules
 
@@ -77,4 +119,4 @@ Use current stable, mutually compatible versions. Lock dependency versions and v
 
 ## Development stages
 
-Stage 0 documentation is the current stage. Stage 1 creates the Flutter/FastAPI foundations. See the roadmap in the product requirements and the development log for sequencing.
+Stage 1 foundations are implemented. Stage 2 adds authentication and users. See the [roadmap](docs/development/roadmap.md) and [development log](docs/development/development_log.md).

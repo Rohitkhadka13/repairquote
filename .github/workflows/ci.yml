@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: repairquote_owner
+          POSTGRES_PASSWORD: repairquote_dev_owner
+          POSTGRES_DB: repairquote
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U repairquote_owner -d repairquote"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      APP_ENV: test
+      DATABASE_URL: postgresql+psycopg://repairquote_app:repairquote_dev_app@127.0.0.1:5432/repairquote_test
+      MIGRATION_DATABASE_URL: postgresql+psycopg://repairquote_migrator:repairquote_dev_migrator@127.0.0.1:5432/repairquote_test
+      JWT_SECRET: ci-only-0123456789abcdef0123456789abcdef0123456789abcdef
+      LOG_LEVEL: WARNING
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.14"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Initialize database roles
+        env:
+          PGPASSWORD: repairquote_dev_owner
+        run: psql -h 127.0.0.1 -U repairquote_owner -d repairquote -v ON_ERROR_STOP=1 -f ../infra/db/init/001_roles.sql
+
+      - name: Format check
+        run: uv run ruff format --check .
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Type check
+        run: uv run mypy app tests
+
+      - name: Apply migrations
+        run: uv run alembic upgrade head
+
+      - name: Check for model drift
+        run: uv run alembic check
+
+      - name: Tests
+        run: uv run pytest
+
+      - name: Dependency audit
+        run: uv run pip-audit
+
+  mobile:
+    name: Mobile
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Format check
+        run: dart format --output=none --set-exit-if-changed lib test
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Tests
+        run: flutter test
+
+      - name: Build debug APK
+        if: github.ref == 'refs/heads/main'
+        run: flutter build apk --debug

@@ -1,7 +1,7 @@
 # RepairQuote — Test Strategy
 
-- **Status:** Stage 0 baseline
-- **Last updated:** 2026-12-10
+- **Status:** Stage 1 foundations verified; feature test suites begin in Stage 2
+- **Last updated:** 2026-12-11
 - **Applies to:** FastAPI backend, Flutter Android app, database, security flows
 
 ## 1. Principles
@@ -192,7 +192,7 @@ pip-audit
 
 ```bash
 flutter pub get
-dart format --set-exit-if-changed .
+dart format --output=none --set-exit-if-changed lib test
 flutter analyze
 flutter test
 ```
@@ -230,4 +230,8 @@ Additional:
 
 ## 9. Status
 
-No tests have been implemented or executed. This document defines the required strategy for Stages 1–7.
+Stage 1 implemented and executed the foundation tests:
+
+- Backend: 25 unit and integration tests, including PostgreSQL connectivity, runtime-role privilege denial, health/readiness, Problem Details, request IDs, body limits, security headers, configuration validation, and log formatting.
+- Mobile: 14 unit and widget tests covering configuration validation, the Dio factory, secure-storage forwarding, the launch screen, and not-found routing.
+- Both suites run locally against the documented toolchain; the same commands are wired into CI. Feature, authorization, and security-path tests listed above begin with their features in Stages 2–7.

@@ -1,8 +1,8 @@
 # RepairQuote — Planned Repository and Code Structure
 
-- **Status:** Stage 0 baseline
-- **Last updated:** 2026-12-10
-- **Important:** This is the Stage 1 target. Only documentation exists today.
+- **Status:** Stage 1 foundations implemented
+- **Last updated:** 2026-12-11
+- **Important:** The trees show the target layout. Stage 1 files exist; later-stage files are added with their features.
 
 ## 1. Monorepo layout
 
@@ -196,7 +196,7 @@ infra/
 3. `infra/docker-compose.yml` and database role bootstrap.
 4. Alembic environment and initial baseline.
 5. `mobile/` Flutter project, theme, router, DI, secure storage skeleton.
-6. CI workflows and first green pipeline.
+6. CI workflows; first remote run is pending the initial push.
 7. Update setup documentation with tested commands.
 
 ## 6. Naming

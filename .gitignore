@@ -26,6 +26,7 @@ __pycache__/
 .venv/
 venv/
 .python-version
+!backend/.python-version
 .mypy_cache/
 .ruff_cache/
 .pytest_cache/
@@ -35,6 +36,7 @@ htmlcov/
 
 # Flutter / Dart
 mobile/.dart_tool/
+mobile/lib/l10n/generated/
 mobile/.packages
 mobile/.pub-cache/
 mobile/.pub/

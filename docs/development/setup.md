@@ -1,22 +1,22 @@
-# RepairQuote — Setup (Planned)
+# RepairQuote — Local Setup
 
-- **Status:** Stage 0 planning document
-- **Last updated:** 2026-12-10
-- **Important:** The commands below describe the Stage 1 target. They will not work until the Flutter and FastAPI projects exist.
+- **Status:** Stage 1 verified
+- **Last updated:** 2026-12-11
+- **Platforms:** macOS or Linux for development; Android app and PostgreSQL-backed API
 
 ## 1. Prerequisites
 
-- macOS or Linux development machine with a modern CPU and at least 8 GB RAM.
-- Git.
-- Python 3.12+ (3.12 or 3.13 preferred; pin in the project).
-- `uv` for Python dependency management.
-- Flutter stable and Dart SDK.
-- Android SDK, Android Studio or command-line tools, and a physical Android device or emulator.
-- Docker Desktop or Docker Engine with Compose.
-- A code editor with Dart and Python support.
-- Optional: `direnv` for local environment variables.
+| Tool | Tested version | Notes |
+|---|---|---|
+| Flutter / Dart | 3.50.3 / 3.14.3 | Stable channel; Android toolchain configured |
+| Android SDK | 36–37 | `flutter doctor` must pass the Android checks |
+| Python | 3.13 | Installed automatically by `uv` from `backend/.python-version` |
+| uv | 0.13.14+ | Python dependency and virtualenv management |
+| PostgreSQL | 16+ | Docker Compose is the documented default; a local server works too |
+| Docker + Compose | Current | Required only for the Compose database path |
+| Git | Current | |
 
-Verify current stable versions before Stage 1; do not blindly upgrade mid-stage.
+No iOS, web, or desktop targets are configured. Xcode/simulators are not required.
 
 ## 2. Repository
 
@@ -25,70 +25,93 @@ git clone <repository-url> repairquote
 cd repairquote
 ```
 
-Initial repository layout target:
-
-```text
-repairquote/
-├── mobile/
-├── backend/
-├── docs/
-├── infra/
-├── .github/workflows/
-├── README.md
-├── Makefile
-└── .editorconfig
-```
-
-## 3. Local PostgreSQL
-
-Planned `infra/docker-compose.yml`:
+Copy the two local environment files:
 
 ```bash
-docker compose up -d db
+cp .env.example .env
+cp backend/.env.example backend/.env
 ```
 
-Target defaults:
+Both files contain development-only values. `.env` supplies the Compose owner password; `backend/.env` supplies the runtime and migration database URLs. Neither file is committed. Production credentials are injected by the deployment environment.
 
-- PostgreSQL 16+.
-- Port `5432` bound to `127.0.0.1` only.
-- Separate development database, test database, and roles.
-- No default superuser connection used by the API.
-- Data stored in a named Docker volume.
-- Secrets loaded from an untracked `.env`; `.env.example` contains placeholders only.
+## 3. Database
 
-Planned roles:
+### Docker Compose (default)
 
-- `repairquote_owner` — database ownership, not app runtime.
-- `repairquote_migrator` — migrations only.
-- `repairquote_app` — runtime DML only.
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml up -d db
+```
+
+The first start creates:
+
+| Role / database | Purpose |
+|---|---|
+| `repairquote_owner` | Compose superuser and database owner; not used by the app |
+| `repairquote_migrator` | Alembic migrations |
+| `repairquote_app` | Runtime DML only |
+| `repairquote` | Development database |
+| `repairquote_test` | Integration-test database |
+
+Initialization runs only on a fresh volume. To recreate it deliberately:
+
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml down -v
+docker compose --env-file .env -f infra/docker-compose.yml up -d db
+```
+
+`down -v` destroys the local database.
+
+### Local PostgreSQL fallback
+
+When Docker is unavailable, install PostgreSQL 16 and run a temporary cluster:
+
+```bash
+brew install postgresql@16
+PGBIN=/opt/homebrew/opt/postgresql@16/bin
+PAGEDATA="$PWD/backend/.local/pgdata"
+mkdir -p "$PAGEDATA"
+"$PGBIN/initdb" -D "$PAGEDATA" -U postgres --auth=trust --encoding=UTF8 --locale=C
+"$PGBIN/pg_ctl" -D "$PAGEDATA" -o "-p 5432 -k /tmp" -l "$PAGEDATA/server.log" start
+
+psql -h 127.0.0.1 -U postgres -d postgres \
+  -c "CREATE ROLE repairquote_owner LOGIN SUPERUSER PASSWORD 'repairquote_dev_owner';"
+psql -h 127.0.0.1 -U postgres -d postgres \
+  -c "CREATE DATABASE repairquote OWNER repairquote_owner;"
+psql -h 127.0.0.1 -U repairquote_owner -d repairquote \
+  -v ON_ERROR_STOP=1 -f infra/db/init/001_roles.sql
+```
+
+Stop it with `"$PGBIN/pg_ctl" -D "$PAGEDATA" stop`. `backend/.local/` is ignored by Git.
 
 ## 4. Backend
 
 ```bash
 cd backend
-cp .env.example .env      # then fill local values
-uv sync
+uv sync --frozen
 uv run alembic upgrade head
-uv run uvicorn app.main:app --reload
+uv run uvicorn app.main:app --reload --no-access-log
 ```
 
-Planned checks:
-
-```bash
-uv run ruff format --check
-uv run ruff check
-uv run mypy
-uv run pytest
-```
-
-Planned health endpoints:
+`uv` installs Python 3.13 if needed and creates `.venv`. The API listens on `http://127.0.0.1:8000`.
 
 ```bash
 curl http://127.0.0.1:8000/healthz
 curl http://127.0.0.1:8000/readyz
 ```
 
-The API will use synchronous SQLAlchemy and a dedicated app database role. Migration commands use the migrator role; do not reuse migration credentials for runtime.
+Expected: both return `200`; `/readyz` checks `SELECT 1` as the runtime role. OpenAPI docs are available at `/docs` only in development and test environments.
+
+Backend checks:
+
+```bash
+uv run ruff format --check .
+uv run ruff check .
+uv run mypy app tests
+uv run pytest
+uv run pip-audit
+```
+
+Integration tests require the test database. They never fall back to SQLite.
 
 ## 5. Flutter
 
@@ -98,88 +121,80 @@ flutter pub get
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
 ```
 
-Notes:
-
 - `10.0.2.2` reaches the host from the Android emulator.
-- Use the development machine's LAN address for a physical device, with a local HTTPS tunnel or debug network configuration as appropriate.
-- Do not put secrets in Flutter source or committed config.
-- Production base URLs are supplied at build time; no environment is inferred silently.
-- Run `flutter analyze`, `dart format --set-exit-if-changed .`, and `flutter test` before committing.
+- For a physical device, use the host's LAN address or an HTTPS tunnel.
+- Debug builds permit cleartext HTTP for local development only.
+- Release builds reject a non-HTTPS API URL at startup.
+- `APP_ENV` can be supplied with `--dart-define` (`development`, `staging`, `production`).
+
+Flutter checks:
+
+```bash
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze
+flutter test
+flutter build apk --debug
+```
 
 ## 6. Migrations and seed data
-
-Planned commands:
 
 ```bash
 cd backend
 uv run alembic revision --autogenerate -m "describe change"
 uv run alembic upgrade head
-uv run python -m app.cli seed-catalog --file fixtures/catalog.json
+uv run alembic check
 ```
 
 Rules:
 
 - Review every generated migration; autogenerate is not authoritative.
-- Never modify a production database manually.
-- Seed commands must be idempotent.
+- Use the migrator role only for migrations.
 - Back up before production migrations.
-- Do not create fake shops or fake quotes in production data.
+- Seed commands and catalogue fixtures arrive in Stage 3.
+- Never create fake shops, quotes, reviews, or market statistics.
 
-## 7. Tests
+## 7. Environment variables
 
-Planned:
+Backend (see `backend/.env.example`):
 
-```bash
-cd backend
-uv run alembic upgrade head
-uv run pytest tests/unit tests/integration tests/security
+| Variable | Purpose |
+|---|---|
+| `APP_ENV` | `development`, `test`, `staging`, or `production` |
+| `APP_NAME`, `APP_VERSION` | Service metadata |
+| `LOG_LEVEL` | Standard logging level |
+| `DATABASE_URL` | Runtime `repairquote_app` connection |
+| `MIGRATION_DATABASE_URL` | Alembic `repairquote_migrator` connection |
+| `JWT_SECRET` | At least 32 characters; production rejects dev/test placeholders |
+| `JWT_ISSUER`, `JWT_AUDIENCE` | Token validation metadata for Stage 2 |
+| `ACCESS_TOKEN_TTL_SECONDS`, `REFRESH_TOKEN_TTL_DAYS` | Session lifetimes |
+| `DATABASE_POOL_SIZE`, `DATABASE_MAX_OVERFLOW` | Bounded connection pool |
+| `DATABASE_CONNECT_TIMEOUT_SECONDS` | Database connection timeout |
+| `MAX_REQUEST_BODY_BYTES` | Declared body-size limit |
 
-cd ../mobile
-flutter test
-```
+Flutter:
 
-Test database must be PostgreSQL, not SQLite. Integration tests may require the Compose database to be running and a test-specific environment file.
-
-## 8. Environment variables (planned)
-
-Backend examples:
-
-- `APP_ENV`
-- `APP_NAME`
-- `DATABASE_URL` (runtime app role)
-- `MIGRATION_DATABASE_URL` (migrator role, used only by migration tooling)
-- `JWT_SECRET`
-- `JWT_ISSUER`
-- `JWT_AUDIENCE`
-- `ACCESS_TOKEN_TTL_SECONDS`
-- `REFRESH_TOKEN_TTL_DAYS`
-- `CORS_ALLOWED_ORIGINS` (empty by default)
-- `UPLOAD_ROOT`
-- `MAX_UPLOAD_BYTES`
-- `EMAIL_PROVIDER` / transactional-email credentials (when enabled)
-- `LOG_LEVEL`
-
-Flutter examples:
-
-- `API_BASE_URL`
-- Optional build flags for environment name and logging level.
+| Variable | Purpose |
+|---|---|
+| `API_BASE_URL` | Absolute API URL, including `/api/v1` |
+| `APP_ENV` | Named environment; defaults to `development` |
 
 Never commit real `.env` files, signing keys, or production secrets.
 
-## 9. Android signing (pilot)
+## 8. Android signing
 
-- Generate a release keystore outside the repository.
-- Store credentials in an ignored `key.properties` or CI secret store.
-- Verify the signed APK installs and updates correctly on a physical device.
-- Do not publish debug-signed builds to pilot users.
-- Document the SHA-256 fingerprint and keystore recovery/escrow process.
+Pilot release signing is configured in Stage 7. Generate a keystore outside the repository, store credentials in an ignored `key.properties` or CI secret store, and never publish debug-signed builds to pilot users. The application ID is `com.repairquote.app`.
 
-## 10. Common failures to document as implementation lands
+## 9. Common failures
 
-- Emulator cannot reach localhost → use `10.0.2.2`.
-- Database authentication failure → verify role, database, and env file.
-- Migration fails → check migrator role privileges and pending migration order.
-- Cleartext HTTP blocked on physical devices → use a debug network configuration or HTTPS tunnel; production requires HTTPS.
-- Flutter plugin version conflict → check `pub.dev` compatibility and resolve deliberately.
+- **Emulator cannot reach localhost:** use `10.0.2.2`.
+- **Database authentication failure:** verify the role passwords in `backend/.env` and the initialized volume.
+- **Migration fails:** confirm `MIGRATION_DATABASE_URL`, migrator privileges, and migration order.
+- **Cleartext HTTP blocked on a physical device:** use a debug tunnel or HTTPS; release builds are HTTPS-only.
+- **Gradle download times out:** retry with a stable network. The wrapper pins Gradle 9.5.0.
+- **Flutter plugin conflict:** inspect `flutter pub deps` and resolve deliberately; do not blindly upgrade mid-stage.
 
-This document must be updated with actual, tested commands at the end of Stage 1.
+## 10. CI
+
+`.github/workflows/ci.yml` runs backend formatting, linting, typing, migrations, drift check, tests, and `pip-audit` against PostgreSQL 16, plus Flutter format, analyze, tests, and a debug APK build on `main`.
+
+The workflow is committed but has not run on a remote GitHub repository yet. Local checks are recorded in the [development log](development_log.md).

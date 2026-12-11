@@ -1,0 +1,21 @@
+{
+  "@@locale": "en",
+  "appName": "RepairQuote",
+  "homeEyebrow": "Repair estimates, without the runaround",
+  "homeHeadline": "Know the repair estimate before you visit the shop.",
+  "homeBody": "Describe the problem and your area, then compare indicative estimates from local repair shops in Kathmandu Valley.",
+  "homeCta": "Get repair estimates",
+  "homeFoundationNote": "This Stage 1 build contains the app foundation only. Requesting estimates is not available yet.",
+  "howItWorksTitle": "How it works",
+  "howItWorksStep1Title": "Describe the repair",
+  "howItWorksStep1Body": "Choose your phone, the problem, and your area.",
+  "howItWorksStep2Title": "Compare estimates",
+  "howItWorksStep2Body": "See labour, parts, part quality, and timing side by side.",
+  "howItWorksStep3Title": "Contact the shop you choose",
+  "howItWorksStep3Body": "Your name and phone stay private until you accept and consent.",
+  "disclaimerTitle": "Estimates are not final prices",
+  "disclaimerBody": "A physical inspection may change the price. You must approve any extra cost before work continues. RepairQuote does not process payments, verify shops, or guarantee repairs.",
+  "footerNote": "Designed for Android in Nepal.",
+  "notFoundTitle": "Page not found",
+  "notFoundBody": "This link does not exist in the app."
+}

@@ -1,0 +1,23 @@
+name: repairquote
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: repairquote_owner
+      POSTGRES_PASSWORD: ${POSTGRES_OWNER_PASSWORD:?set POSTGRES_OWNER_PASSWORD in .env}
+      POSTGRES_DB: repairquote
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - repairquote_pgdata:/var/lib/postgresql/data
+      - ./db/init/001_roles.sql:/docker-entrypoint-initdb.d/001_roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U repairquote_owner -d repairquote"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  repairquote_pgdata:

@@ -1,0 +1,22 @@
+# The analyzer configuration for the RepairQuote mobile app.
+
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - lib/l10n/generated/**
+  errors:
+    # Freezed annotations intentionally target generated constructor parameters.
+    invalid_annotation_target: ignore
+
+include: package:flutter_lints/flutter.yaml
+
+linter:
+  rules:
+    always_declare_return_types: true
+    avoid_dynamic_calls: true
+    avoid_print: true
+    directives_ordering: true
+    prefer_final_locals: true
+    prefer_single_quotes: true
+    unawaited_futures: true

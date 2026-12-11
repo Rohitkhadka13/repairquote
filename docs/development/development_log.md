@@ -1,8 +1,8 @@
 # Development Log
 
-- **Last updated:** 2026-12-10
-- **Current stage:** Stage 0 — documentation baseline
-- **Application code:** none yet
+- **Last updated:** 2026-12-11
+- **Current stage:** Stage 1 — foundations implemented; first remote CI run pending
+- **Application code:** Flutter app shell and FastAPI API shell exist
 
 ## 2026-12-10 — Stage 0
 
@@ -61,6 +61,74 @@ Stage 1 — project foundations:
 7. Add local setup and developer commands.
 
 No application code or schema migration should begin until Stage 0 documents are reviewed.
+
+## 2026-12-11 — Stage 1
+
+### Completed
+
+- Upgraded Flutter from 3.38.4/Dart 3.10.3 to 3.50.3/Dart 3.14.3. The older SDK could not resolve `bloc_test` with the selected `json_serializable`/`json_annotation` versions.
+- Flutter foundation:
+  - `bootstrap.dart`, validated `AppConfig`, Material 3 theme tokens, GoRouter, GetIt, Dio factory, secure-storage abstraction.
+  - English ARB file and `gen-l10n` scaffolding under `lib/l10n`.
+  - Branded launch screen with the estimate disclaimer; no fake request/quote features.
+  - Unit and widget tests for configuration, Dio, secure storage, launch screen, and not-found routing.
+- Android foundation:
+  - Application ID and Kotlin package changed to `com.repairquote.app`.
+  - `INTERNET` permission; cleartext HTTP allowed only in debug builds.
+  - Gradle 9.5.0, Android Gradle Plugin 9.3.1, Kotlin 2.4.20 for Flutter 3.50 compatibility.
+- FastAPI foundation:
+  - Pydantic settings with startup validation and production placeholder rejection.
+  - Structured JSON logging with request IDs and PII-safe request logs.
+  - Request context, body-size limit, and security-header middleware.
+  - RFC 9457 Problem Details for validation, HTTP, application, and unhandled errors.
+  - `/healthz` liveness and `/readyz` database readiness checks.
+  - Synchronous SQLAlchemy engine/session factory and declarative base with naming conventions.
+  - Alembic environment and empty `0001_baseline` migration.
+  - Unit and PostgreSQL integration tests, including runtime-role permission checks.
+- Infrastructure and tooling:
+  - Compose PostgreSQL 16 bound to localhost, with owner/migrator/app roles and development/test databases.
+  - Root `.env.example`, backend `.env.example`, Makefile, and documented local fallback.
+  - GitHub Actions workflow for backend and mobile checks, plus a debug APK build on `main`.
+- Dependencies use `httpx2` for Starlette 1.x's TestClient and the official `material_ui` package required by Flutter 3.50.
+
+### Verification executed
+
+- `dart format --output=none --set-exit-if-changed lib test`: clean.
+- `flutter analyze`: no issues.
+- `flutter test`: 14 tests passed.
+- `flutter build apk --debug`: succeeded; produced `mobile/build/app/outputs/flutter-apk/app-debug.apk` (~159 MB debug artifact). Gradle 9.5.0's wrapper JVM timed out downloading its distribution, so the checksum-verified distribution was pre-seeded with curl; the build itself completed normally. Flutter warns that applying the Kotlin Gradle Plugin will require the built-in-Kotlin migration in a future SDK; it is non-blocking for Stage 1.
+- Installed the debug APK on an Android 15 (API 35) emulator and launched `com.repairquote.app/.MainActivity`: cold start succeeded, the process remained alive, no crash appeared in logcat, and the launch screen rendered with the expected branded content and estimate disclaimer.
+- `ruff format --check`, `ruff check`, `mypy app tests`: clean.
+- `pytest`: 25 tests passed against PostgreSQL 16.16.
+- `alembic upgrade head` and `alembic check`: baseline applied, no model drift.
+- `pip-audit`: no known vulnerabilities.
+- Local Uvicorn run: `/healthz` and `/readyz` returned `200`, with security headers and request IDs.
+- Integration test confirmed `repairquote_app` cannot create schema objects.
+
+### Environment notes and unverified items
+
+- Docker is not installed on this workstation. The Compose file and Docker init path were **not** executed. The same role bootstrap SQL was verified against a temporary Homebrew PostgreSQL 16.16 cluster, and CI targets `postgres:16-alpine`.
+- The GitHub Actions workflow has not run on a remote repository yet. Do not claim CI is green until the first push completes.
+- Android release signing remains deferred to Stage 7; local release builds still use debug keys.
+
+### Decisions
+
+- Application ID `com.repairquote.app`.
+- Request IDs are accepted only when 1–64 characters from a safe set; otherwise the server generates one.
+- JWT secrets are validated at startup; production rejects dev/test placeholders.
+- OpenAPI/docs are enabled only in development and test.
+- Generated localization files are not committed; `flutter pub get` regenerates them.
+
+### Next
+
+Stage 2 — authentication and users:
+
+1. Add users, refresh-token tables, and migration.
+2. Implement Argon2id, access JWT, rotating hashed refresh tokens, reuse detection, and throttling.
+3. Add register/login/refresh/logout/me/profile/change-password endpoints and authorization policies.
+4. Add Flutter secure session storage, AuthBloc, Dio refresh interceptor, router guards, and auth screens.
+5. Add auth unit, integration, and security tests.
+6. Implement email verification/password reset only after a transactional-email provider is configured.
 
 ## Log rules
 
