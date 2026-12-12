@@ -3,6 +3,8 @@ import 'package:flutter/widgets.dart';
 import 'app/app.dart';
 import 'app/config/app_config.dart';
 import 'core/di/injection.dart';
+import 'features/auth/presentation/bloc/auth_bloc.dart';
+import 'features/auth/presentation/bloc/auth_event.dart';
 
 /// Initializes configuration, dependencies, and the widget tree.
 Future<void> bootstrap() async {
@@ -11,5 +13,8 @@ Future<void> bootstrap() async {
   final config = AppConfig.fromEnvironment();
   await configureDependencies(config: config);
 
-  runApp(const RepairQuoteApp());
+  final authBloc = appLocator<AuthBloc>();
+  authBloc.add(const AuthRestoreRequested());
+
+  runApp(RepairQuoteApp(authBloc: authBloc));
 }

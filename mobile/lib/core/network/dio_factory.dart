@@ -3,7 +3,7 @@ import 'package:dio/dio.dart';
 import '../../app/config/app_config.dart';
 
 /// Builds the shared API client. Authentication and refresh interceptors are
-/// added with the auth feature in Stage 2.
+/// attached during dependency setup.
 Dio createDio(AppConfig config) {
   return Dio(
     BaseOptions(

@@ -2,7 +2,7 @@
 
 RepairQuote helps smartphone owners in Nepal request indicative repair estimates from local repair shops before visiting them.
 
-> **Status: Stage 1 — project foundations.** The Flutter app shell, FastAPI API shell, PostgreSQL roles, Alembic baseline, local tooling, tests, and CI exist. Product features begin in Stage 2.
+> **Status: Stage 2 — authentication and users.** Accounts, Argon2id passwords, rotating refresh tokens, throttled sessions, and the Flutter auth flow are implemented locally. Catalogue work begins in Stage 3.
 
 ## Product promise
 
@@ -119,4 +119,4 @@ repairquote/
 
 ## Development stages
 
-Stage 1 foundations are implemented. Stage 2 adds authentication and users. See the [roadmap](docs/development/roadmap.md) and [development log](docs/development/development_log.md).
+Stages 1–2 are implemented locally. Stage 3 adds the public catalogue. See the [roadmap](docs/development/roadmap.md) and [development log](docs/development/development_log.md).

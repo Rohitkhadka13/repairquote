@@ -1,7 +1,7 @@
 # RepairQuote — Development Roadmap
 
-- **Status:** Stage 0 baseline
-- **Last updated:** 2026-12-10
+- **Status:** Stage 2 implemented; Stage 3 next
+- **Last updated:** 2026-12-12
 - **Assumption:** 2–3 focused hours per day, AI-assisted implementation, mandatory human review
 
 ## 1. Estimates
@@ -42,6 +42,8 @@
 - Email-sender abstraction; password reset/verification only when email provider is configured.
 
 **Acceptance:** session restores after app restart; refresh rotation works; reuse revokes family; logging out clears state; tests pass.
+
+**Status:** implemented locally. Backend and Flutter test suites pass, the debug APK builds, and migrations are drift-free. A device smoke test and the first remote CI run remain pending.
 
 ## 4. Stage 3 — Catalogue
 

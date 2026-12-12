@@ -1,12 +1,19 @@
+import 'dart:async';
+
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/auth/presentation/bloc/auth_bloc.dart';
+import '../features/auth/presentation/bloc/auth_state.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'router/app_router.dart';
 import 'theme/app_theme.dart';
 
 class RepairQuoteApp extends StatefulWidget {
-  const RepairQuoteApp({super.key, this.router});
+  const RepairQuoteApp({super.key, required this.authBloc, this.router});
+
+  final AuthBloc authBloc;
 
   /// Optional router injection for tests.
   final GoRouter? router;
@@ -16,10 +23,21 @@ class RepairQuoteApp extends StatefulWidget {
 }
 
 class _RepairQuoteAppState extends State<RepairQuoteApp> {
-  late final GoRouter _router = widget.router ?? createAppRouter();
+  late final GoRouter _router =
+      widget.router ?? createAppRouter(authBloc: widget.authBloc);
+  StreamSubscription<AuthState>? _authSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _authSubscription = widget.authBloc.stream.listen((_) {
+      _router.refresh();
+    });
+  }
 
   @override
   void dispose() {
+    unawaited(_authSubscription?.cancel());
     if (widget.router == null) {
       _router.dispose();
     }
@@ -28,13 +46,16 @@ class _RepairQuoteAppState extends State<RepairQuoteApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(
-      onGenerateTitle: (context) => AppLocalizations.of(context).appName,
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      routerConfig: _router,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
+    return BlocProvider<AuthBloc>.value(
+      value: widget.authBloc,
+      child: MaterialApp.router(
+        onGenerateTitle: (context) => AppLocalizations.of(context).appName,
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        routerConfig: _router,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+      ),
     );
   }
 }

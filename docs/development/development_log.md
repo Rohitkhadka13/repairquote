@@ -1,8 +1,8 @@
 # Development Log
 
-- **Last updated:** 2026-12-11
-- **Current stage:** Stage 1 — foundations implemented; first remote CI run pending
-- **Application code:** Flutter app shell and FastAPI API shell exist
+- **Last updated:** 2026-12-12
+- **Current stage:** Stage 2 — authentication and users implemented locally; first remote CI run pending
+- **Application code:** Flutter auth flow and FastAPI auth/users API exist
 
 ## 2026-12-10 — Stage 0
 
@@ -129,6 +129,73 @@ Stage 2 — authentication and users:
 4. Add Flutter secure session storage, AuthBloc, Dio refresh interceptor, router guards, and auth screens.
 5. Add auth unit, integration, and security tests.
 6. Implement email verification/password reset only after a transactional-email provider is configured.
+
+## 2026-12-12 — Stage 2
+
+### Completed
+
+- Users and refresh tokens:
+  - Added the `users` and `refresh_tokens` tables in `0002_auth`, including account status, lockout fields, email uniqueness, hashed refresh-token families, replacement links, platform labels, and cleanup indexes.
+  - Refresh tokens are 48 random bytes stored only as SHA-256 hex. Rotation keeps the family; reusing a rotated token revokes the family.
+- Backend security:
+  - Argon2id with 64 MiB memory, 3 iterations, parallelism 4, a 32-byte hash, and a 16-byte salt; unknown accounts still pay for a dummy verification, and outdated hashes are upgraded on login.
+  - HS256 access tokens with `sub`, `jti`, `typ`, `iss`, `aud`, `iat`, and `exp`; 15-minute default lifetime.
+  - Generic login errors, suspension checks on every protected request, progressive account lockout at 5/10/15 failures, and per-IP throttles for registration, login, refresh, and authenticated requests.
+  - Phone numbers normalize to E.164 with Nepal defaults; emails are lowercased; unknown request fields are rejected.
+  - An email-sender abstraction exists but refuses to send. Password reset and verification remain disabled until a transactional-email provider is configured.
+- API:
+  - Added `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/logout-all`, `/auth/me`, `/users/me`, and `/users/me/change-password`.
+  - `/auth/me` returns `shop: null` until businesses exist.
+  - Password change revokes every session, including the current one; the client must sign in again. Security, product, and API documents were aligned with this stricter behavior.
+- Flutter:
+  - Freezed/json_serializable auth DTOs, typed failures mapped from Problem Details, an auth repository, an in-memory access token, and a refresh token in `flutter_secure_storage`.
+  - A Dio interceptor attaches the access token, shares one refresh across concurrent 401s, retries the original request once, and publishes session expiry to the app.
+  - `AuthBloc` restores sessions, handles login, registration, logout, logout-all, and expiry, and drives GoRouter guards.
+  - Welcome, login, registration, splash, and authenticated home screens with English strings, field validation, and password-manager hints.
+- Tests:
+  - 68 backend tests cover password hashing, JWT claims and expiry, refresh rotation and reuse, family revocation, suspension, lockout, per-IP throttling, profile updates, and password change.
+  - 50 Flutter tests cover failure mapping, token storage, single-flight refresh, interceptor retry and refresh-failure propagation, AuthBloc behavior, routing guards, form validation, login, registration, logout, and session expiry.
+
+### Verification executed
+
+- Backend:
+  - `uv run ruff format --check .`, `uv run ruff check .`, `uv run mypy app tests`: clean.
+  - `uv run pytest`: 68 passed against PostgreSQL 16.16.
+  - `uv run alembic upgrade head` and `uv run alembic check`: `0002_auth` applied; no model drift.
+  - `uv run pip-audit`: no known vulnerabilities.
+- Mobile:
+  - `dart format --output=none --set-exit-if-changed lib test`: clean.
+  - `flutter analyze`: no issues.
+  - `flutter test`: 50 passed.
+  - `flutter build apk --debug`: succeeded; produced `mobile/build/app/outputs/flutter-apk/app-debug.apk`.
+- Applied `0001_baseline` and `0002_auth` to the local `repairquote` development database; `repairquote_test` remains at head.
+
+### Environment notes and unverified items
+
+- GitHub Actions still has not run remotely. Do not claim CI green until the workflow is pushed and completes.
+- Docker Compose remains unexecuted locally because Docker is unavailable. Role and migration behavior was verified on a Homebrew PostgreSQL 16.16 cluster.
+- The Stage 2 APK was built but not launched on the emulator during this session. Session restore and refresh rotation are covered by automated tests, not a device smoke test.
+- Per-IP throttles are per process. A multi-worker deployment needs proxy-level limits or a shared store.
+- Flutter warns that applying the Kotlin Gradle Plugin will require migration to built-in Kotlin in a future SDK; still non-blocking.
+
+### Decisions
+
+- Password change revokes every session, including the one that made the change.
+- Logout-all clears the local session only after the server confirms revocation. A network failure keeps the user signed in so the action can be retried.
+- Refresh failures caused by network or server errors keep the stored session for a later retry; only invalid, expired, or suspended sessions clear it.
+- Refresh uses a separate Dio instance to avoid interceptor recursion, and one in-flight future is shared by concurrent 401 responses.
+- Session restoration requires a network refresh because access tokens are never persisted.
+- Email verification and password reset stay disabled until a transactional email provider exists.
+
+### Next
+
+Stage 3 — catalogue:
+
+1. Add brands, models, categories, districts, and areas tables with a migration.
+2. Add versioned seed fixtures and an idempotent CLI importer.
+3. Add public catalogue search endpoints with result limits.
+4. Add Flutter catalogue models, a searchable brand/model picker, and category/area selectors.
+5. Add catalogue tests and update the API and setup documents.
 
 ## Log rules
 

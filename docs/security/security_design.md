@@ -1,7 +1,7 @@
 # RepairQuote — Security Design and Threat Model
 
-- **Status:** Stage 0 baseline
-- **Last updated:** 2026-12-10
+- **Status:** Stage 2 authentication implemented
+- **Last updated:** 2026-12-12
 - **Scope:** MVP Android app, FastAPI API, PostgreSQL, private image storage, operator CLI
 
 ## 1. Security goals
@@ -41,12 +41,12 @@
 ## 3. Authentication
 
 - Email + password, optional phone. Phone is not an authentication factor in MVP.
-- Passwords hashed with Argon2id; parameters tuned and recorded.
+- Passwords hashed with Argon2id; 64 MiB memory, 3 iterations, parallelism 4, 32-byte hash, 16-byte salt. Hashes are upgraded on successful login when parameters change.
 - Minimum 10 characters, maximum 128; no composition rules; password-manager support.
-- Generic login errors; dummy hash verification for unknown accounts; progressive throttling.
+- Generic login errors; dummy hash verification for unknown accounts; progressive account lockout at 5 failures (5 minutes), 10 failures (30 minutes), and 15 failures (24 hours).
 - Access token: HS256 JWT, 15 minutes, claims `sub`, `jti`, `typ`, `iss`, `aud`, `iat`, `exp`. No email, role, phone, or admin flag.
 - Refresh token: 32+ random bytes, only SHA-256 hash stored; 30-day absolute lifetime; rotation on refresh; session-family reuse detection revokes the family.
-- Logout revokes the current family; logout-all revokes every family; password change revokes other sessions.
+- Logout revokes the current family; logout-all revokes every family; password change revokes every session, including the one that made the change, so the client must sign in again.
 - Access token is held in memory on mobile; refresh token in `flutter_secure_storage`.
 - All protected requests load the user and account status from the database; suspension takes effect immediately even if an access token is still valid.
 - Password reset (once email is configured): single-use hashed token, short expiry, generic response, session revocation after reset.
@@ -103,7 +103,7 @@
 
 | Scope | Limit |
 |---|---|
-| Login | 5/min/IP + 10/hour/account |
+| Login | 5/min/IP + progressive account lockout |
 | Registration | 3/hour/IP |
 | Refresh | 30/min/IP |
 | Draft/request creation | 5/day/user |
@@ -112,7 +112,7 @@
 | Image reads | 120/hour/user |
 | General authenticated | 120/min/IP |
 
-Rate limits are per-process in the MVP; production also applies proxy-level limits. Account/login throttles persist in PostgreSQL.
+Per-IP request limits are per-process in the MVP; production also applies proxy-level limits. Account lockout state persists in PostgreSQL.
 
 ### Request bounds
 

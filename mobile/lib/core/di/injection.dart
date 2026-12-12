@@ -2,6 +2,14 @@ import 'package:dio/dio.dart';
 import 'package:get_it/get_it.dart';
 
 import '../../app/config/app_config.dart';
+import '../../features/auth/data/auth_api_client.dart';
+import '../../features/auth/data/auth_interceptor.dart';
+import '../../features/auth/data/auth_repository_impl.dart';
+import '../../features/auth/data/auth_token_refresher.dart';
+import '../../features/auth/data/auth_token_store.dart';
+import '../../features/auth/domain/auth_repository.dart';
+import '../../features/auth/domain/auth_session_events.dart';
+import '../../features/auth/presentation/bloc/auth_bloc.dart';
 import '../network/dio_factory.dart';
 import '../storage/secure_storage.dart';
 
@@ -14,13 +22,45 @@ Future<void> configureDependencies({
   SecureStorage? secureStorage,
 }) async {
   if (appLocator.isRegistered<AppConfig>()) {
+    if (appLocator.isRegistered<Dio>()) {
+      appLocator<Dio>().close(force: true);
+    }
     await appLocator.reset();
   }
 
+  final storage = secureStorage ?? FlutterSecureStorageAdapter();
+  final tokens = AuthTokenStore(storage: storage);
+  final sessionEvents = AuthSessionEvents();
+
+  final apiDio = createDio(config);
+  final refreshDio = createDio(config);
+  final apiClient = AuthApiClient(dio: apiDio, refreshDio: refreshDio);
+  final refresher = AuthTokenRefresher(
+    client: apiClient,
+    tokens: tokens,
+    events: sessionEvents,
+  );
+  apiDio.interceptors.add(
+    AuthInterceptor(
+      tokens: tokens,
+      refresher: refresher,
+      retryRequest: (options) => apiDio.fetch<dynamic>(options),
+    ),
+  );
+
+  final repository = AuthRepositoryImpl(client: apiClient, tokens: tokens);
+
   appLocator
     ..registerSingleton<AppConfig>(config)
-    ..registerLazySingleton<Dio>(() => createDio(appLocator<AppConfig>()))
-    ..registerLazySingleton<SecureStorage>(
-      () => secureStorage ?? FlutterSecureStorageAdapter(),
+    ..registerSingleton<SecureStorage>(storage)
+    ..registerSingleton<Dio>(apiDio)
+    ..registerSingleton<AuthTokenStore>(tokens)
+    ..registerSingleton<AuthSessionEvents>(sessionEvents)
+    ..registerSingleton<AuthRepository>(repository)
+    ..registerLazySingleton<AuthBloc>(
+      () => AuthBloc(
+        repository: appLocator<AuthRepository>(),
+        sessionEvents: appLocator<AuthSessionEvents>(),
+      ),
     );
 }

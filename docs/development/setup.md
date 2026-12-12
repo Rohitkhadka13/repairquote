@@ -1,7 +1,7 @@
 # RepairQuote — Local Setup
 
-- **Status:** Stage 1 verified
-- **Last updated:** 2026-12-11
+- **Status:** Stage 2 implemented; Android device smoke test pending
+- **Last updated:** 2026-12-12
 - **Platforms:** macOS or Linux for development; Android app and PostgreSQL-backed API
 
 ## 1. Prerequisites
@@ -165,7 +165,7 @@ Backend (see `backend/.env.example`):
 | `DATABASE_URL` | Runtime `repairquote_app` connection |
 | `MIGRATION_DATABASE_URL` | Alembic `repairquote_migrator` connection |
 | `JWT_SECRET` | At least 32 characters; production rejects dev/test placeholders |
-| `JWT_ISSUER`, `JWT_AUDIENCE` | Token validation metadata for Stage 2 |
+| `JWT_ISSUER`, `JWT_AUDIENCE` | Access-token issuer and audience validation |
 | `ACCESS_TOKEN_TTL_SECONDS`, `REFRESH_TOKEN_TTL_DAYS` | Session lifetimes |
 | `DATABASE_POOL_SIZE`, `DATABASE_MAX_OVERFLOW` | Bounded connection pool |
 | `DATABASE_CONNECT_TIMEOUT_SECONDS` | Database connection timeout |

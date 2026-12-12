@@ -1,7 +1,7 @@
 # RepairQuote — API Contracts and Conventions
 
-- **Status:** Stage 0 baseline
-- **Last updated:** 2026-12-10
+- **Status:** Stage 2 auth/users implemented
+- **Last updated:** 2026-12-12
 - **Base path:** `/api/v1`
 - **Source of truth at implementation:** generated OpenAPI schema from FastAPI
 - **Transport:** HTTPS only in deployment; JSON except image upload/download
@@ -77,7 +77,7 @@ Use `application/problem+json` (RFC 9457):
 | POST | `/auth/logout-all` | Authenticated | Revoke all user sessions |
 | GET | `/auth/me` | Authenticated | Current user and shop summary |
 | PATCH | `/users/me` | Authenticated | Update name/phone only |
-| POST | `/users/me/change-password` | Authenticated | Change password; revoke other sessions |
+| POST | `/users/me/change-password` | Authenticated | Change password; revoke every session, including the current one |
 | POST | `/auth/password-reset/request` | Public | Planned once email sender exists |
 | POST | `/auth/password-reset/confirm` | Public | Planned once email sender exists |
 | POST | `/auth/email-verification/request` | Authenticated | Planned |

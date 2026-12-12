@@ -124,7 +124,7 @@ A user may be both a consumer and a shop owner. A shop cannot quote a request cr
 - **AUTH-2:** Login with normalized email and password; return access and refresh tokens.
 - **AUTH-3:** Rotate refresh tokens on every refresh and detect reuse.
 - **AUTH-4:** Logout revokes the current session; logout-all revokes all user sessions.
-- **AUTH-5:** Password change revokes other sessions.
+- **AUTH-5:** Password change revokes every session, including the current one; the user signs in again.
 - **AUTH-6:** Users can update display name and phone only.
 - **AUTH-7:** Email verification and password reset are supported once an email sender is configured.
 - **AUTH-8:** Roles, ownership, and administrator status are derived server-side, never from request fields or JWT claims.

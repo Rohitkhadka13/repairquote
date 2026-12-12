@@ -1,7 +1,7 @@
 # RepairQuote — Test Strategy
 
-- **Status:** Stage 1 foundations verified; feature test suites begin in Stage 2
-- **Last updated:** 2026-12-11
+- **Status:** Stage 2 authentication suites implemented; later-stage feature suites pending
+- **Last updated:** 2026-12-12
 - **Applies to:** FastAPI backend, Flutter Android app, database, security flows
 
 ## 1. Principles
@@ -83,7 +83,7 @@ Mandatory cases:
 6. A shop cannot quote its own member’s request.
 7. Expired access tokens are rejected.
 8. Reused revoked refresh tokens revoke the family.
-9. Logout and password change revoke the intended sessions.
+9. Logout revokes the current family; logout-all and password change revoke every session.
 10. Ineligible shops receive 404 for requests/images.
 11. Oversized/malformed/fake-extension/bomb uploads are rejected.
 12. Duplicate submissions do not create duplicate requests/quotes.

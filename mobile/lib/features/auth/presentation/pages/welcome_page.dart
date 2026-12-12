@@ -1,13 +1,19 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../auth_failure_messages.dart';
+import '../bloc/auth_bloc.dart';
+import '../bloc/auth_state.dart';
+import '../widgets/auth_message_banner.dart';
 
-/// The Stage 1 launch screen. It intentionally does not pretend that the
-/// request, quote, or authentication flows exist yet.
-class LaunchPage extends StatelessWidget {
-  const LaunchPage({super.key});
+/// Public landing screen for the authentication flow.
+class WelcomePage extends StatelessWidget {
+  const WelcomePage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -30,21 +36,61 @@ class LaunchPage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _BrandHeader(appName: l10n.appName),
-                  const SizedBox(height: AppSpacing.xl),
+                  const SizedBox(height: AppSpacing.lg),
+                  BlocBuilder<AuthBloc, AuthState>(
+                    buildWhen: (previous, current) =>
+                        previous.sessionExpired != current.sessionExpired ||
+                        previous.failure != current.failure,
+                    builder: (context, state) {
+                      if (state.sessionExpired) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+                          child: AuthMessageBanner(
+                            message: l10n.sessionExpiredNotice,
+                            isError: false,
+                          ),
+                        );
+                      }
+                      final failure = state.failure;
+                      if (failure != null) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+                          child: AuthMessageBanner(
+                            message: authFailureMessage(l10n, failure),
+                          ),
+                        );
+                      }
+                      return const SizedBox.shrink();
+                    },
+                  ),
                   _HeroPanel(
                     eyebrow: l10n.homeEyebrow,
                     headline: l10n.homeHeadline,
                     body: l10n.homeBody,
                   ),
                   const SizedBox(height: AppSpacing.lg),
-                  FilledButton(onPressed: null, child: Text(l10n.homeCta)),
-                  const SizedBox(height: AppSpacing.sm),
                   Text(
-                    l10n.homeFoundationNote,
+                    l10n.welcomeAccountPrompt,
                     textAlign: TextAlign.center,
-                    style: textTheme.bodySmall?.copyWith(
+                    style: textTheme.bodyMedium?.copyWith(
                       color: AppColors.mutedInk,
                     ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  FilledButton(
+                    onPressed: () => context.go(RoutePaths.register),
+                    child: Text(l10n.createAccountCta),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: () => context.go(RoutePaths.login),
+                    child: Text(l10n.signInCta),
                   ),
                   const SizedBox(height: AppSpacing.xl),
                   _HowItWorks(
