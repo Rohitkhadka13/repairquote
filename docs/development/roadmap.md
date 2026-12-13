@@ -54,7 +54,7 @@
 
 **Acceptance:** user can select a seeded model and area; unlisted model fallback works; catalogue changes are seed/CLI-only.
 
-**Status:** implemented locally. The public catalogue API, versioned fixture, idempotent importer, and authenticated Flutter selection screen are complete. A user can select a seeded model, repair category, and area, or enter an unlisted device. Backend and Flutter suites pass; the Stage 3 APK smoke test and remote CI run remain pending.
+**Status:** implemented locally. The public catalogue API, versioned fixture, idempotent importer, and authenticated Flutter selection screen are complete. A user can select a seeded model, repair category, and area, or enter an unlisted device. Backend and Flutter suites pass, and a device smoke test confirmed live seeded selection through the summary on an Android 15 emulator. The unlisted-device field was not exercised on-device, and the first remote CI run remains pending.
 
 ## 5. Stage 4 — Repair requests and images
 

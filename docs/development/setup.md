@@ -1,6 +1,6 @@
 # RepairQuote — Local Setup
 
-- **Status:** Stage 3 catalogue implemented; Android device smoke test pending
+- **Status:** Stage 3 catalogue implemented; Android emulator smoke test partially completed
 - **Last updated:** 2026-12-13
 - **Platforms:** macOS or Linux for development; Android app and PostgreSQL-backed API
 

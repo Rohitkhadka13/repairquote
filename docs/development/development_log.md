@@ -244,7 +244,7 @@ Stage 3 — catalogue:
 
 - GitHub Actions still has not run on a remote repository. Do not claim CI green until the workflow is pushed and completes.
 - Docker Compose remains unexecuted locally because Docker is unavailable. PostgreSQL behavior was verified on a Homebrew PostgreSQL 16.16 cluster.
-- The Stage 3 debug APK was built but not launched on an emulator. Seeded picker, selection, and fallback behavior are covered by widget tests, not a device smoke test.
+- The Stage 3 debug APK was installed and launched on an Android 15 (API 35) emulator against the seeded development API. Verified on-device: welcome screen, registration API account sign-in, home entry card, live catalogue load, brand/model search sheets, repair-category chip, district/area sheets, and the complete summary (`Samsung Galaxy A15`, `Screen replacement`, `Thamel, Kathmandu`). After a cold boot, the stored refresh token restored the session and the catalogue reopened. The emulator became unresponsive under heavy load before the unlisted-device field could be exercised on-device; that fallback remains covered by widget tests, not a device smoke test.
 - Per-IP catalogue throttling is per process; a multi-worker deployment needs proxy limits or shared storage.
 - Flutter still warns that applying the Kotlin Gradle Plugin will require migration to built-in Kotlin in a future SDK; non-blocking for Stage 3.
 
