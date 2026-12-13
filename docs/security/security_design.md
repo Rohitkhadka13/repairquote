@@ -1,7 +1,7 @@
 # RepairQuote — Security Design and Threat Model
 
-- **Status:** Stage 2 authentication implemented
-- **Last updated:** 2026-12-12
+- **Status:** Stage 3 authentication and public catalogue implemented
+- **Last updated:** 2026-12-13
 - **Scope:** MVP Android app, FastAPI API, PostgreSQL, private image storage, operator CLI
 
 ## 1. Security goals
@@ -68,6 +68,8 @@
 - Input schemas forbid unknown fields and never accept role, ownership, status, totals, or user IDs from clients.
 - Output schemas are role-specific.
 - UI hiding is not a security control.
+- The public catalogue exposes curated, non-personal reference data only. It is read-only over HTTP; changes require database access through the seed/CLI path.
+- Catalogue search input is length-bounded and escapes `%` and `_` so wildcard-heavy queries cannot bypass intended matching or amplify scans.
 
 ### Authorization matrix
 
@@ -111,6 +113,7 @@
 | Image upload | 20/hour/user |
 | Image reads | 120/hour/user |
 | General authenticated | 120/min/IP |
+| Public catalogue | 240/min/IP |
 
 Per-IP request limits are per-process in the MVP; production also applies proxy-level limits. Account lockout state persists in PostgreSQL.
 

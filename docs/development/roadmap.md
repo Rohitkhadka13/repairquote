@@ -1,7 +1,7 @@
 # RepairQuote — Development Roadmap
 
-- **Status:** Stage 2 implemented; Stage 3 next
-- **Last updated:** 2026-12-12
+- **Status:** Stage 3 implemented locally; Stage 4 next
+- **Last updated:** 2026-12-13
 - **Assumption:** 2–3 focused hours per day, AI-assisted implementation, mandatory human review
 
 ## 1. Estimates
@@ -53,6 +53,8 @@
 - Flutter models, searchable brand/model picker, category/area selectors.
 
 **Acceptance:** user can select a seeded model and area; unlisted model fallback works; catalogue changes are seed/CLI-only.
+
+**Status:** implemented locally. The public catalogue API, versioned fixture, idempotent importer, and authenticated Flutter selection screen are complete. A user can select a seeded model, repair category, and area, or enter an unlisted device. Backend and Flutter suites pass; the Stage 3 APK smoke test and remote CI run remain pending.
 
 ## 5. Stage 4 — Repair requests and images
 

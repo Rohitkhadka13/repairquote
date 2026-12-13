@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-.PHONY: help setup db-up db-down db-logs backend-install backend-run backend-lint backend-test migrate mobile-get mobile-check mobile-build check
+.PHONY: help setup db-up db-down db-logs backend-install backend-run backend-lint backend-test migrate catalog-dry-run catalog-import mobile-get mobile-check mobile-build check
 
 help: ## Show available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -34,6 +34,12 @@ backend-test: ## Run backend tests (requires PostgreSQL)
 
 migrate: ## Apply database migrations
 	cd backend && uv run alembic upgrade head
+
+catalog-dry-run: ## Validate and apply the catalogue fixture, then roll back
+	cd backend && uv run python -m app.cli.import_catalog --dry-run
+
+catalog-import: ## Create, update, and deactivate catalogue rows from the fixture
+	cd backend && uv run python -m app.cli.import_catalog
 
 mobile-get: ## Resolve Flutter dependencies
 	cd mobile && flutter pub get

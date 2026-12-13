@@ -8,6 +8,7 @@ import 'package:repairquote/features/auth/presentation/bloc/auth_event.dart';
 
 import '../support/auth_app_harness.dart';
 import '../support/auth_test_data.dart';
+import '../support/catalog_test_data.dart';
 
 void main() {
   testWidgets('unauthenticated launch lands on the welcome screen', (
@@ -27,13 +28,22 @@ void main() {
     final repository = FakeAuthRepository();
     final events = AuthSessionEvents();
     final bloc = AuthBloc(repository: repository, sessionEvents: events);
-    final router = createAppRouter(authBloc: bloc);
+    final router = createAppRouter(
+      authBloc: bloc,
+      catalogRepository: FakeCatalogRepository(),
+    );
 
     addTearDown(events.dispose);
     addTearDown(bloc.close);
     addTearDown(router.dispose);
 
-    await tester.pumpWidget(RepairQuoteApp(authBloc: bloc, router: router));
+    await tester.pumpWidget(
+      RepairQuoteApp(
+        authBloc: bloc,
+        catalogRepository: FakeCatalogRepository(),
+        router: router,
+      ),
+    );
     bloc.add(const AuthRestoreRequested());
     await tester.pumpAndSettle();
 
@@ -49,13 +59,20 @@ void main() {
     final repository = FakeAuthRepository();
     final events = AuthSessionEvents();
     final bloc = AuthBloc(repository: repository, sessionEvents: events);
-    final router = createAppRouter(authBloc: bloc);
+    final catalog = FakeCatalogRepository();
+    final router = createAppRouter(authBloc: bloc, catalogRepository: catalog);
 
     addTearDown(events.dispose);
     addTearDown(bloc.close);
     addTearDown(router.dispose);
 
-    await tester.pumpWidget(RepairQuoteApp(authBloc: bloc, router: router));
+    await tester.pumpWidget(
+      RepairQuoteApp(
+        authBloc: bloc,
+        catalogRepository: catalog,
+        router: router,
+      ),
+    );
     bloc.add(const AuthRestoreRequested());
     await tester.pumpAndSettle();
 
@@ -63,5 +80,35 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Welcome back'), findsOneWidget);
+  });
+
+  testWidgets('an unauthenticated user cannot open the catalogue route', (
+    tester,
+  ) async {
+    final repository = FakeAuthRepository();
+    final events = AuthSessionEvents();
+    final bloc = AuthBloc(repository: repository, sessionEvents: events);
+    final catalog = FakeCatalogRepository();
+    final router = createAppRouter(authBloc: bloc, catalogRepository: catalog);
+
+    addTearDown(events.dispose);
+    addTearDown(bloc.close);
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(
+      RepairQuoteApp(
+        authBloc: bloc,
+        catalogRepository: catalog,
+        router: router,
+      ),
+    );
+    bloc.add(const AuthRestoreRequested());
+    await tester.pumpAndSettle();
+
+    router.go(RoutePaths.catalog);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.byKey(const ValueKey('catalog-page')), findsNothing);
   });
 }

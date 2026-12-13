@@ -1,8 +1,8 @@
 # Development Log
 
-- **Last updated:** 2026-12-12
-- **Current stage:** Stage 2 — authentication and users implemented locally; first remote CI run pending
-- **Application code:** Flutter auth flow and FastAPI auth/users API exist
+- **Last updated:** 2026-12-13
+- **Current stage:** Stage 3 — public catalogue implemented locally; Stage 4 next
+- **Application code:** Flutter auth and catalogue flows plus FastAPI auth/users/catalogue APIs exist
 
 ## 2026-12-10 — Stage 0
 
@@ -196,6 +196,77 @@ Stage 3 — catalogue:
 3. Add public catalogue search endpoints with result limits.
 4. Add Flutter catalogue models, a searchable brand/model picker, and category/area selectors.
 5. Add catalogue tests and update the API and setup documents.
+
+## 2026-12-13 — Stage 3
+
+### Completed
+
+- Catalogue schema:
+  - Added `device_brands`, `device_models`, `repair_categories`, `districts`, and `areas` with UUID keys, unique/non-blank checks, bounded sort order, release-year bounds, timestamps, and restricted parent deletes.
+  - Added migration `0003_catalog`; applied it to the development and test databases.
+  - Catalogue rows are deactivated, never deleted while referenced.
+- Seed and import:
+  - Added versioned fixture `backend/seeds/catalog/v1.json` with 13 brands, 47 models, 9 repair categories, 3 Kathmandu Valley districts, and 24 areas.
+  - Added strict fixture validation for unknown fields, empty sections, blanks, duplicate names/slugs, unsafe slugs, and release years outside 1990–2100.
+  - Added an idempotent, transactional importer using natural keys: brand/category slug, district name, and model/area names within their parent.
+  - Added CLI `uv run python -m app.cli.import_catalog [--dry-run]`; `--dry-run` applies and rolls back.
+- Public API:
+  - Added `/api/v1/catalog/brands`, `/models`, `/repair-categories`, `/districts`, and `/areas`.
+  - Collections use `{items,total,limit,offset}` with default 20 and maximum 50. Model search is capped at 80 characters and escapes `%` and `_`.
+  - Only active rows are returned; models require an active brand and areas require an active district. Unknown areas/districts return empty pages.
+  - Catalogue reads require no authentication and are limited to 240 requests/minute/IP per process.
+  - No catalogue write endpoints; administration stays seed/CLI-only.
+- Flutter:
+  - Added immutable catalogue entities, typed failures, a repository contract, Freezed/json DTOs, a Dio client, and failure mapping. Catalogue reads skip auth headers and refresh handling so stale sessions cannot cause a catalogue-triggered sign-out.
+  - Added `CatalogCubit` with parallel initial loading, brand/model selection, debounced model search, request-race invalidation, unlisted-device fallback, district/area loading, retries, and clear-selection.
+  - Added searchable brand/model sheets, district/area sheets, and an authenticated catalogue page with device, problem, area, summary, loading, empty, and error states.
+  - Wired the repository through GetIt, `RepairQuoteApp`, the router, and bootstrap; added the protected `/catalog` route and a home entry card.
+  - The selection remains local; no request, photo, or quote data is created in Stage 3.
+- Documentation and tooling:
+  - Added `make catalog-dry-run` and `make catalog-import`.
+  - Updated README, setup, API contracts, database schema, security design, test strategy, and roadmap.
+
+### Verification executed
+
+- Backend:
+  - `uv run ruff format --check .`, `uv run ruff check .`, `uv run mypy app tests`: clean.
+  - `uv run pytest`: 88 passed against PostgreSQL 16.16, including catalogue filtering, sorting, pagination, validation, inactive rows, literal-wildcard search, public access, importer idempotency, and deactivation-without-deletion.
+  - `uv run alembic check`: no model drift at `0003_catalog`.
+  - `uv run pip-audit`: no known vulnerabilities.
+  - Development import: dry run rolled back with no changes; the first real import created 13 brands, 47 models, 9 categories, 3 districts, and 24 areas; a repeat dry run reported zero changes.
+- Mobile:
+  - `dart format --output=none --set-exit-if-changed lib test`: clean.
+  - `flutter analyze`: no issues.
+  - `flutter test`: 77 passed, including catalogue cubit races, unlisted-device fallback, API parsing and public options, authenticated selection flow, protected routing, and load retry.
+  - `flutter build apk --debug`: succeeded; produced `mobile/build/app/outputs/flutter-apk/app-debug.apk`.
+
+### Environment notes and unverified items
+
+- GitHub Actions still has not run on a remote repository. Do not claim CI green until the workflow is pushed and completes.
+- Docker Compose remains unexecuted locally because Docker is unavailable. PostgreSQL behavior was verified on a Homebrew PostgreSQL 16.16 cluster.
+- The Stage 3 debug APK was built but not launched on an emulator. Seeded picker, selection, and fallback behavior are covered by widget tests, not a device smoke test.
+- Per-IP catalogue throttling is per process; a multi-worker deployment needs proxy limits or shared storage.
+- Flutter still warns that applying the Kotlin Gradle Plugin will require migration to built-in Kotlin in a future SDK; non-blocking for Stage 3.
+
+### Decisions
+
+- The catalogue is public read-only. The only supported write path is the versioned fixture and CLI importer.
+- Missing fixture rows are deactivated rather than deleted; stable natural keys preserve IDs across imports.
+- Model responses are flat (`brand_id`, `brand_name`) to keep mobile parsing simple.
+- `/catalog/areas` requires `district_id`; an unknown or inactive parent returns an empty page rather than `404`.
+- Catalogue searches intentionally treat `%` and `_` literally.
+- Catalogue mobile requests skip auth and refresh handling so a public read cannot force a session sign-out.
+- Stage 3 only selects device, category, and area locally; submission and photos remain Stage 4.
+
+### Next
+
+Stage 4 — repair requests and private images:
+
+1. Add repair-request and image tables with draft/submit/cancel states and expiry fields.
+2. Implement the image upload pipeline with content validation, re-encoding, EXIF stripping, private storage, and authenticated serving.
+3. Add scoped consumer request endpoints with client idempotency UUIDs.
+4. Add the Flutter request wizard, draft resume, photo flow, and request list/detail.
+5. Add IDOR, upload, duplicate-submission, and draft-resume tests.
 
 ## Log rules
 

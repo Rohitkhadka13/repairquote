@@ -1,0 +1,218 @@
+{
+  "version": "1.0.0",
+  "brands": [
+    {
+      "name": "Samsung",
+      "slug": "samsung",
+      "models": [
+        { "name": "Galaxy A05", "release_year": 2023 },
+        { "name": "Galaxy A15", "release_year": 2023 },
+        { "name": "Galaxy A25 5G", "release_year": 2023 },
+        { "name": "Galaxy A55 5G", "release_year": 2024 },
+        { "name": "Galaxy M14 5G", "release_year": 2023 },
+        { "name": "Galaxy S24", "release_year": 2024 }
+      ]
+    },
+    {
+      "name": "Xiaomi",
+      "slug": "xiaomi",
+      "models": [
+        { "name": "Redmi 13C", "release_year": 2023 },
+        { "name": "Redmi Note 12", "release_year": 2023 },
+        { "name": "Redmi Note 13", "release_year": 2024 },
+        { "name": "Xiaomi 14", "release_year": 2024 },
+        { "name": "Poco X6 5G", "release_year": 2024 }
+      ]
+    },
+    {
+      "name": "Oppo",
+      "slug": "oppo",
+      "models": [
+        { "name": "A18", "release_year": 2023 },
+        { "name": "A58", "release_year": 2023 },
+        { "name": "A78", "release_year": 2023 },
+        { "name": "Reno 11", "release_year": 2024 }
+      ]
+    },
+    {
+      "name": "Vivo",
+      "slug": "vivo",
+      "models": [
+        { "name": "Y17s", "release_year": 2023 },
+        { "name": "Y27", "release_year": 2023 },
+        { "name": "Y36", "release_year": 2023 },
+        { "name": "V29e", "release_year": 2023 }
+      ]
+    },
+    {
+      "name": "Realme",
+      "slug": "realme",
+      "models": [
+        { "name": "C53", "release_year": 2023 },
+        { "name": "11", "release_year": 2023 },
+        { "name": "Narzo 60", "release_year": 2023 },
+        { "name": "12 Pro", "release_year": 2024 }
+      ]
+    },
+    {
+      "name": "OnePlus",
+      "slug": "oneplus",
+      "models": [
+        { "name": "Nord CE 4", "release_year": 2024 },
+        { "name": "Nord 3", "release_year": 2023 },
+        { "name": "12", "release_year": 2024 }
+      ]
+    },
+    {
+      "name": "Apple",
+      "slug": "apple",
+      "models": [
+        { "name": "iPhone 13", "release_year": 2021 },
+        { "name": "iPhone 14", "release_year": 2022 },
+        { "name": "iPhone 15", "release_year": 2023 },
+        { "name": "iPhone SE (3rd generation)", "release_year": 2022 }
+      ]
+    },
+    {
+      "name": "Infinix",
+      "slug": "infinix",
+      "models": [
+        { "name": "Hot 40", "release_year": 2023 },
+        { "name": "Note 40", "release_year": 2024 },
+        { "name": "Smart 8", "release_year": 2023 }
+      ]
+    },
+    {
+      "name": "Tecno",
+      "slug": "tecno",
+      "models": [
+        { "name": "Spark 20", "release_year": 2023 },
+        { "name": "Camon 20", "release_year": 2023 },
+        { "name": "Pova 6", "release_year": 2024 }
+      ]
+    },
+    {
+      "name": "Huawei",
+      "slug": "huawei",
+      "models": [
+        { "name": "Nova 11i", "release_year": 2023 },
+        { "name": "Nova 12i", "release_year": 2024 },
+        { "name": "P60 Pro", "release_year": 2023 }
+      ]
+    },
+    {
+      "name": "Honor",
+      "slug": "honor",
+      "models": [
+        { "name": "X7b", "release_year": 2023 },
+        { "name": "X9b", "release_year": 2023 },
+        { "name": "90", "release_year": 2023 }
+      ]
+    },
+    {
+      "name": "Nokia",
+      "slug": "nokia",
+      "models": [
+        { "name": "C32", "release_year": 2023 },
+        { "name": "G42 5G", "release_year": 2023 }
+      ]
+    },
+    {
+      "name": "Motorola",
+      "slug": "motorola",
+      "models": [
+        { "name": "Moto G54 5G", "release_year": 2023 },
+        { "name": "Moto G84 5G", "release_year": 2023 },
+        { "name": "Edge 50", "release_year": 2024 }
+      ]
+    }
+  ],
+  "repair_categories": [
+    {
+      "name": "Screen replacement",
+      "slug": "screen-replacement",
+      "description": "Cracked glass, dead pixels, or a touchscreen that no longer responds."
+    },
+    {
+      "name": "Battery replacement",
+      "slug": "battery-replacement",
+      "description": "Fast draining, sudden shutdowns, or a swollen battery."
+    },
+    {
+      "name": "Charging port",
+      "slug": "charging-port",
+      "description": "A loose cable, slow charging, or a port that does not connect."
+    },
+    {
+      "name": "Water damage",
+      "slug": "water-damage",
+      "description": "Liquid exposure. A shop must inspect the phone before promising a repair."
+    },
+    {
+      "name": "Camera repair",
+      "slug": "camera-repair",
+      "description": "Blurry photos, cracked lenses, or a camera that will not open."
+    },
+    {
+      "name": "Speaker and microphone",
+      "slug": "speaker-microphone",
+      "description": "No sound, distorted audio, or callers cannot hear you."
+    },
+    {
+      "name": "Back glass and body",
+      "slug": "back-glass-body",
+      "description": "Cracked back glass, dents, or a bent frame."
+    },
+    {
+      "name": "Software and firmware",
+      "slug": "software-firmware",
+      "description": "Boot loops, app crashes, or update problems that need software repair."
+    },
+    {
+      "name": "Other hardware",
+      "slug": "other-hardware",
+      "description": "Buttons, sensors, or an unknown fault that needs diagnosis."
+    }
+  ],
+  "districts": [
+    {
+      "name": "Kathmandu",
+      "areas": [
+        { "name": "Thamel" },
+        { "name": "New Baneshwor" },
+        { "name": "Boudha" },
+        { "name": "Chabahil" },
+        { "name": "Gongabu" },
+        { "name": "Kalanki" },
+        { "name": "Koteshwor" },
+        { "name": "Maharajgunj" },
+        { "name": "Sundhara" },
+        { "name": "Balaju" }
+      ]
+    },
+    {
+      "name": "Lalitpur",
+      "areas": [
+        { "name": "Patan" },
+        { "name": "Pulchowk" },
+        { "name": "Jhamsikhel" },
+        { "name": "Lagankhel" },
+        { "name": "Kupondole" },
+        { "name": "Sanepa" },
+        { "name": "Bhaisepati" },
+        { "name": "Ekantakuna" }
+      ]
+    },
+    {
+      "name": "Bhaktapur",
+      "areas": [
+        { "name": "Bhaktapur Durbar Square" },
+        { "name": "Suryabinayak" },
+        { "name": "Thimi" },
+        { "name": "Madhyapur" },
+        { "name": "Changunarayan" },
+        { "name": "Jagati" }
+      ]
+    }
+  ]
+}

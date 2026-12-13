@@ -31,6 +31,8 @@ void main() {
     expect(harness.repository.lastRegisteredName, 'Sita Sharma');
     expect(harness.repository.lastRegisteredPhone, '9812345678');
 
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Sign out'));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
     await tester.pumpAndSettle();
 

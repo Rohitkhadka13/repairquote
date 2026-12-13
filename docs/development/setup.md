@@ -1,7 +1,7 @@
 # RepairQuote — Local Setup
 
-- **Status:** Stage 2 implemented; Android device smoke test pending
-- **Last updated:** 2026-12-12
+- **Status:** Stage 3 catalogue implemented; Android device smoke test pending
+- **Last updated:** 2026-12-13
 - **Platforms:** macOS or Linux for development; Android app and PostgreSQL-backed API
 
 ## 1. Prerequisites
@@ -145,13 +145,31 @@ uv run alembic upgrade head
 uv run alembic check
 ```
 
+### Catalogue import
+
+The catalogue fixture is `backend/seeds/catalog/v1.json`. Apply it after migrations:
+
+```bash
+cd backend
+uv run python -m app.cli.import_catalog --dry-run
+uv run python -m app.cli.import_catalog
+```
+
+The first real import of fixture `1.0.0` reports 13 brands, 47 models, 9 repair categories, 3 districts, and 24 areas created. Running it again reports zero changes. The importer is idempotent and transactional:
+
+- Natural keys: brand/category slug, district name, and model/area names within their parent.
+- Present rows are created, updated, or reactivated.
+- Rows missing from the fixture are set `is_active = false`; they are never deleted.
+- `--dry-run` applies inside a transaction and rolls back, so it validates without changing data.
+
+From the repository root, `make catalog-dry-run` and `make catalog-import` wrap the same commands. The fixture is curated data, not fake market activity. Never create fake shops, quotes, reviews, or market statistics.
+
 Rules:
 
 - Review every generated migration; autogenerate is not authoritative.
 - Use the migrator role only for migrations.
 - Back up before production migrations.
-- Seed commands and catalogue fixtures arrive in Stage 3.
-- Never create fake shops, quotes, reviews, or market statistics.
+- Catalogue changes are seed/CLI-only. Do not add catalogue write endpoints.
 
 ## 7. Environment variables
 

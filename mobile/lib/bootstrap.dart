@@ -5,6 +5,7 @@ import 'app/config/app_config.dart';
 import 'core/di/injection.dart';
 import 'features/auth/presentation/bloc/auth_bloc.dart';
 import 'features/auth/presentation/bloc/auth_event.dart';
+import 'features/catalog/domain/catalog_repository.dart';
 
 /// Initializes configuration, dependencies, and the widget tree.
 Future<void> bootstrap() async {
@@ -16,5 +17,10 @@ Future<void> bootstrap() async {
   final authBloc = appLocator<AuthBloc>();
   authBloc.add(const AuthRestoreRequested());
 
-  runApp(RepairQuoteApp(authBloc: authBloc));
+  runApp(
+    RepairQuoteApp(
+      authBloc: authBloc,
+      catalogRepository: appLocator<CatalogRepository>(),
+    ),
+  );
 }

@@ -6,14 +6,21 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/auth/presentation/bloc/auth_bloc.dart';
 import '../features/auth/presentation/bloc/auth_state.dart';
+import '../features/catalog/domain/catalog_repository.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'router/app_router.dart';
 import 'theme/app_theme.dart';
 
 class RepairQuoteApp extends StatefulWidget {
-  const RepairQuoteApp({super.key, required this.authBloc, this.router});
+  const RepairQuoteApp({
+    super.key,
+    required this.authBloc,
+    required this.catalogRepository,
+    this.router,
+  });
 
   final AuthBloc authBloc;
+  final CatalogRepository catalogRepository;
 
   /// Optional router injection for tests.
   final GoRouter? router;
@@ -24,7 +31,11 @@ class RepairQuoteApp extends StatefulWidget {
 
 class _RepairQuoteAppState extends State<RepairQuoteApp> {
   late final GoRouter _router =
-      widget.router ?? createAppRouter(authBloc: widget.authBloc);
+      widget.router ??
+      createAppRouter(
+        authBloc: widget.authBloc,
+        catalogRepository: widget.catalogRepository,
+      );
   StreamSubscription<AuthState>? _authSubscription;
 
   @override

@@ -2,7 +2,7 @@
 
 RepairQuote helps smartphone owners in Nepal request indicative repair estimates from local repair shops before visiting them.
 
-> **Status: Stage 2 — authentication and users.** Accounts, Argon2id passwords, rotating refresh tokens, throttled sessions, and the Flutter auth flow are implemented locally. Catalogue work begins in Stage 3.
+> **Status: Stage 3 — public catalogue.** Accounts, sessions, the seeded Nepal device/repair/area catalogue, public catalogue endpoints, and the Flutter selection screen are implemented locally. Repair requests and image upload arrive in Stage 4.
 
 ## Product promise
 
@@ -26,6 +26,7 @@ docker compose --env-file .env -f infra/docker-compose.yml up -d db
 cd backend
 uv sync --frozen
 uv run alembic upgrade head
+uv run python -m app.cli.import_catalog
 uv run uvicorn app.main:app --reload --no-access-log
 ```
 
@@ -34,6 +35,8 @@ In another terminal:
 ```bash
 curl http://127.0.0.1:8000/healthz
 curl http://127.0.0.1:8000/readyz
+curl 'http://127.0.0.1:8000/api/v1/catalog/brands?limit=5'
+curl 'http://127.0.0.1:8000/api/v1/catalog/models?q=galaxy&limit=5'
 
 cd mobile
 flutter pub get
@@ -49,6 +52,8 @@ Full instructions: [Setup](docs/development/setup.md).
 ```bash
 make backend-lint      # Ruff format check, Ruff, mypy
 make backend-test      # pytest against PostgreSQL
+make catalog-dry-run   # validate the catalogue fixture without committing
+make catalog-import    # create/update/deactivate catalogue rows
 make mobile-check      # dart format check, flutter analyze, flutter test
 make mobile-build      # debug APK
 make check             # backend and mobile checks
@@ -119,4 +124,4 @@ repairquote/
 
 ## Development stages
 
-Stages 1–2 are implemented locally. Stage 3 adds the public catalogue. See the [roadmap](docs/development/roadmap.md) and [development log](docs/development/development_log.md).
+Stages 1–3 are implemented locally. Stage 4 adds repair requests and private image upload. See the [roadmap](docs/development/roadmap.md) and [development log](docs/development/development_log.md).

@@ -1,7 +1,7 @@
 # RepairQuote — API Contracts and Conventions
 
-- **Status:** Stage 2 auth/users implemented
-- **Last updated:** 2026-12-12
+- **Status:** Stage 3 auth/users and public catalogue implemented
+- **Last updated:** 2026-12-13
 - **Base path:** `/api/v1`
 - **Source of truth at implementation:** generated OpenAPI schema from FastAPI
 - **Transport:** HTTPS only in deployment; JSON except image upload/download
@@ -104,13 +104,42 @@ The refresh token appears only in auth responses, never in user/profile response
 
 | Method | Path | Access | Purpose |
 |---|---|---|---|
-| GET | `/catalog/brands` | Public | Active device brands |
-| GET | `/catalog/models?brand_id=&q=&limit=` | Public | Search active models |
-| GET | `/catalog/repair-categories` | Public | Active repair categories |
-| GET | `/catalog/districts` | Public | Active districts |
-| GET | `/catalog/areas?district_id=` | Public | Active areas |
+| GET | `/catalog/brands?limit=&offset=` | Public | Active device brands |
+| GET | `/catalog/models?brand_id=&q=&limit=&offset=` | Public | Search active models |
+| GET | `/catalog/repair-categories?limit=&offset=` | Public | Active repair categories |
+| GET | `/catalog/districts?limit=&offset=` | Public | Active districts |
+| GET | `/catalog/areas?district_id=&limit=&offset=` | Public | Active areas in a district |
 
-Catalogue writes are CLI-only in the MVP.
+Catalogue reads are public and need no `Authorization` header. The mobile client deliberately skips access-token attachment and refresh handling for these calls, so an expired session cannot turn a public catalogue read into a forced sign-out.
+
+All catalogue collections use the standard `{items,total,limit,offset}` envelope. `limit` defaults to 20 and is capped at 50; `offset` must be non-negative.
+
+**Brand row:** `id`, `name`, `slug`.
+
+```json
+{
+  "items": [{ "id": "…", "name": "Samsung", "slug": "samsung" }],
+  "total": 13,
+  "limit": 20,
+  "offset": 0
+}
+```
+
+**Model row:** `id`, `brand_id`, `brand_name`, `name`, optional `release_year`. The flat brand fields avoid an extra lookup in clients. `q` is a case-insensitive substring search capped at 80 characters; `%` and `_` are matched literally.
+
+**Repair category row:** `id`, `name`, `slug`, optional `description`.
+
+**District row:** `id`, `name`.
+
+**Area row:** `id`, `district_id`, `name`.
+
+Rules:
+
+- Only active rows are returned. Models also require an active brand; areas require an active district.
+- `/catalog/areas` requires a `district_id` UUID. An unknown or inactive district returns an empty page, not `404`.
+- Invalid UUIDs, `limit` outside 1–50, negative offsets, or a `q` longer than 80 characters return `422`.
+- Catalogue endpoints share a limit of 240 requests/minute/IP and return `429` with `Retry-After` when exhausted.
+- Catalogue writes are CLI/seed-only. There are no create, update, or delete endpoints. Rows removed from a fixture are deactivated, never deleted while referenced.
 
 ### Businesses and shop profile
 

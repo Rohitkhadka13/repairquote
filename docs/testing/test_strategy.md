@@ -1,7 +1,7 @@
 # RepairQuote — Test Strategy
 
-- **Status:** Stage 2 authentication suites implemented; later-stage feature suites pending
-- **Last updated:** 2026-12-12
+- **Status:** Stage 3 authentication and catalogue suites implemented; later-stage feature suites pending
+- **Last updated:** 2026-12-13
 - **Applies to:** FastAPI backend, Flutter Android app, database, security flows
 
 ## 1. Principles
@@ -38,6 +38,7 @@ A feature is complete only when:
 - Image validation/re-encoding policy.
 - Problem-details mapping and redaction.
 - Input bounds and validation edge cases.
+- Catalogue fixture validation: empty sections, duplicate names/slugs, unsafe slugs, blank values, unknown fields, and release-year bounds.
 
 ### 3.2 Integration tests
 
@@ -56,6 +57,8 @@ Use FastAPI TestClient/HTTPX against a real PostgreSQL test database.
 - Image authorization before/after request closure.
 - Pagination and filtering.
 - Invalid/duplicate/unknown fields rejected.
+- Catalogue public reads, active-parent filtering, model search, literal `%`/`_` handling, and area `district_id` validation.
+- Catalogue importer idempotency, natural-key updates, and deactivation without deletion.
 
 ### 3.3 Database and migration tests
 
@@ -111,6 +114,7 @@ Mandatory cases:
 - Validators, including custom device labels, passwords, and quote amounts.
 - Problem-details to user-failure mapping.
 - Token/session state rules.
+- Catalogue page parsing and public-request options.
 
 ### Repository
 
@@ -125,6 +129,7 @@ Use mock Dio/HTTP clients.
 ### BLoC/Cubit
 
 - Auth restore/login/logout/refresh failure.
+- Catalogue loading, failure/retry, brand/model search, selection, request races, and unlisted-device fallback.
 - Request wizard steps, validation, draft resume.
 - Image add/remove/upload failure.
 - Quote comparison and sorting.
@@ -137,6 +142,7 @@ Use mock Dio/HTTP clients.
 
 - Login/registration field errors and loading.
 - Device picker/search.
+- Catalogue selection flow, summary, unlisted device, and load retry.
 - Photo picker states.
 - Quote cards and part-quality info sheet.
 - Acceptance confirmation sheet.

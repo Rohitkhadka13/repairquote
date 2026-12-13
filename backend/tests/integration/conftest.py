@@ -10,7 +10,7 @@ from tests.integration.auth_helpers import DEFAULT_PASSWORD
 
 
 @pytest.fixture(autouse=True)
-def clean_auth_tables(test_settings: Settings) -> Iterator[None]:
+def clean_database_tables(test_settings: Settings) -> Iterator[None]:
     engine = create_engine(
         test_settings.migration_database_url or test_settings.database_url,
         pool_pre_ping=True,
@@ -19,7 +19,11 @@ def clean_auth_tables(test_settings: Settings) -> Iterator[None]:
     def truncate() -> None:
         with engine.begin() as connection:
             connection.execute(
-                text("TRUNCATE TABLE refresh_tokens, users RESTART IDENTITY CASCADE")
+                text(
+                    "TRUNCATE TABLE areas, districts, device_models, device_brands, "
+                    "repair_categories, refresh_tokens, users "
+                    "RESTART IDENTITY CASCADE"
+                )
             )
 
     truncate()

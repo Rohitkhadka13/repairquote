@@ -10,6 +10,9 @@ import '../../features/auth/data/auth_token_store.dart';
 import '../../features/auth/domain/auth_repository.dart';
 import '../../features/auth/domain/auth_session_events.dart';
 import '../../features/auth/presentation/bloc/auth_bloc.dart';
+import '../../features/catalog/data/catalog_api_client.dart';
+import '../../features/catalog/data/catalog_repository_impl.dart';
+import '../../features/catalog/domain/catalog_repository.dart';
 import '../network/dio_factory.dart';
 import '../storage/secure_storage.dart';
 
@@ -49,6 +52,9 @@ Future<void> configureDependencies({
   );
 
   final repository = AuthRepositoryImpl(client: apiClient, tokens: tokens);
+  final catalogRepository = CatalogRepositoryImpl(
+    client: CatalogApiClient(dio: apiDio),
+  );
 
   appLocator
     ..registerSingleton<AppConfig>(config)
@@ -57,6 +63,7 @@ Future<void> configureDependencies({
     ..registerSingleton<AuthTokenStore>(tokens)
     ..registerSingleton<AuthSessionEvents>(sessionEvents)
     ..registerSingleton<AuthRepository>(repository)
+    ..registerSingleton<CatalogRepository>(catalogRepository)
     ..registerLazySingleton<AuthBloc>(
       () => AuthBloc(
         repository: appLocator<AuthRepository>(),

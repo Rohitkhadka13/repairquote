@@ -1,6 +1,8 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../auth/domain/auth_user.dart';
@@ -49,6 +51,10 @@ class HomePage extends StatelessWidget {
                   Text(
                     l10n.homeGreeting(name: user.fullName),
                     style: Theme.of(context).textTheme.headlineMedium,
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  _StartRequestCard(
+                    onTap: () => context.go(RoutePaths.catalog),
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   _AccountCard(user: user),
@@ -117,6 +123,57 @@ class HomePage extends StatelessWidget {
     if (confirmed == true && context.mounted) {
       context.read<AuthBloc>().add(const AuthLogoutAllRequested());
     }
+  }
+}
+
+class _StartRequestCard extends StatelessWidget {
+  const _StartRequestCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Container(
+      key: const ValueKey('home-start-request'),
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: colorScheme.primaryContainer,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.handyman_outlined, color: colorScheme.onPrimaryContainer),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            l10n.homeStartRequestTitle,
+            style: textTheme.titleLarge?.copyWith(
+              color: colorScheme.onPrimaryContainer,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            l10n.homeStartRequestBody,
+            style: textTheme.bodyMedium?.copyWith(
+              color: colorScheme.onPrimaryContainer,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: colorScheme.primary,
+              foregroundColor: colorScheme.onPrimary,
+            ),
+            onPressed: onTap,
+            child: Text(l10n.homeStartRequestCta),
+          ),
+        ],
+      ),
+    );
   }
 }
 

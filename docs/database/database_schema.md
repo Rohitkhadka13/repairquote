@@ -1,7 +1,7 @@
 # RepairQuote — Database Schema and Data Rules
 
-- **Status:** Stage 0 baseline
-- **Last updated:** 2026-12-10
+- **Status:** Stage 3 users, sessions, and public catalogue implemented
+- **Last updated:** 2026-12-13
 - **Database:** PostgreSQL 16+
 - **Migration tool:** Alembic
 
@@ -88,21 +88,44 @@ Raw refresh tokens are never stored.
 
 ### districts and areas
 
-- `districts`: UUID, unique name, active flag.
-- `areas`: UUID, FK district, unique `(district_id, name)`, active flag, sort order.
-- Areas are curated; there is no GPS or precise customer address in the MVP.
+| Table | Columns and constraints |
+|---|---|
+| `districts` | `id` UUID PK, `name` varchar(80) unique and non-blank, `is_active` boolean default true, `sort_order` smallint ≥ 0, timestamps |
+| `areas` | `id` UUID PK, `district_id` FK districts `ON DELETE RESTRICT`, `name` varchar(120) non-blank, unique `(district_id, name)`, `is_active`, `sort_order` ≥ 0, timestamps |
+
+Areas are curated; there is no GPS or precise customer address in the MVP. The importer uses district names and area names within a district as natural keys.
 
 ### device_brands and device_models
 
-- `device_brands`: UUID, unique name, slug, active flag, sort order.
-- `device_models`: UUID, FK brand, name, release year, active flag, unique `(brand_id, name)`.
-- Device rows are deactivated, not deleted while referenced.
-- No device images in the MVP.
+| Table | Columns and constraints |
+|---|---|
+| `device_brands` | `id` UUID PK, `name` varchar(80) unique and non-blank, `slug` varchar(80) unique and non-blank, `is_active`, `sort_order` ≥ 0, timestamps |
+| `device_models` | `id` UUID PK, `brand_id` FK device_brands `ON DELETE RESTRICT`, `name` varchar(120) non-blank, optional `release_year` smallint constrained to 1990–2100, `is_active`, `sort_order` ≥ 0, unique `(brand_id, name)`, timestamps |
+
+Device rows are deactivated, not deleted while referenced. No device images are stored in the MVP. The importer uses brand slugs and model names within a brand as natural keys.
 
 ### repair_categories
 
-- UUID, unique name/slug, description, sort order, active flag.
-- Used both by requests and by shop category opt-ins.
+| Column | Type / rule |
+|---|---|
+| `id` | UUID PK |
+| `name` | varchar(80), unique and non-blank |
+| `slug` | varchar(80), unique and non-blank; lowercase letters, digits, single hyphens |
+| `description` | varchar(500), optional |
+| `is_active` | boolean, default true |
+| `sort_order` | smallint ≥ 0 |
+| `created_at`, `updated_at` | timestamptz |
+
+Categories are used both by repair requests and by shop category opt-ins. The importer uses the slug as the natural key.
+
+### Catalogue seed and import
+
+- `backend/seeds/catalog/v1.json` is the versioned, curated Nepal catalogue.
+- Fixture validation rejects empty sections, blank values, duplicate names/slugs, unsafe slugs, and release years outside 1990–2100. Unknown JSON fields are rejected.
+- The current `1.0.0` fixture contains 13 brands, 47 models, 9 repair categories, 3 districts, and 24 areas.
+- `uv run python -m app.cli.import_catalog` creates and updates rows by natural key, reactivates rows present in the fixture, and sets `is_active = false` on rows that disappear. It never deletes catalogue rows.
+- The import is idempotent and transactional; `--dry-run` applies the changes and rolls them back.
+- Catalogue administration has no API. The schema is created by migration `0003_catalog`.
 
 ### businesses
 
