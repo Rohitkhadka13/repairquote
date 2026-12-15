@@ -1,7 +1,7 @@
 # RepairQuote — Development Roadmap
 
-- **Status:** Stage 3 implemented locally; Stage 4 next
-- **Last updated:** 2026-12-13
+- **Status:** Stage 4 repair requests and private images implemented locally; Stage 5 next
+- **Last updated:** 2026-12-15
 - **Assumption:** 2–3 focused hours per day, AI-assisted implementation, mandatory human review
 
 ## 1. Estimates
@@ -64,6 +64,8 @@
 - IDOR, upload, and duplicate-submission tests.
 
 **Acceptance:** a consumer submits a request with up to three photos; another user cannot access any part of it; draft survives app restart.
+
+**Status:** implemented locally. The backend supports partial drafts, idempotent creation, editing, submit, cancel, lazy 14-day expiry, image validation/re-encoding/metadata stripping, private storage, authenticated image serving, and owner-only access with 404 for other users. The Flutter app has a four-step wizard, server-backed draft resume, photo picking/compression/upload with retry/delete, a request list, and owner-scoped detail. Backend and Flutter suites pass, Ruff/mypy are clean, migrations are drift-free, and the debug APK builds. A device smoke test for the photo picker and full request flow, cleanup jobs for draft/image retention, an in-app audit history, and the first remote CI run remain pending.
 
 ## 6. Stage 5 — Shop onboarding and inbox
 

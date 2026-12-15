@@ -1,7 +1,7 @@
 # RepairQuote — Security Design and Threat Model
 
-- **Status:** Stage 3 authentication and public catalogue implemented
-- **Last updated:** 2026-12-13
+- **Status:** Stage 4 repair requests and private images implemented
+- **Last updated:** 2026-12-14
 - **Scope:** MVP Android app, FastAPI API, PostgreSQL, private image storage, operator CLI
 
 ## 1. Security goals
@@ -84,6 +84,8 @@
 | Approve revision | Yes | No | No | No |
 | Change business status | No | No | No | CLI only |
 
+**Stage 4 note:** repair requests and their images are currently accessible only to the consumer owner. The eligible-shop and accepted-shop image columns above are the target policy for Stages 5–6 and must not be implemented by widening the Stage 4 owner-only query without eligibility tests.
+
 ## 5. API security
 
 ### OWASP API Top 10 mapping
@@ -115,12 +117,13 @@
 | General authenticated | 120/min/IP |
 | Public catalogue | 240/min/IP |
 
-Per-IP request limits are per-process in the MVP; production also applies proxy-level limits. Account lockout state persists in PostgreSQL.
+Per-IP and per-user request limits are per-process in the MVP; production also applies proxy-level limits or shared storage. Account lockout state persists in PostgreSQL.
 
 ### Request bounds
 
 - General JSON body: 1 MB.
-- Multipart upload: 8 MB per image, maximum 3 images per request.
+- Multipart body: 8,650,752 bytes, with a separate streaming cap of 8 MB per image and a maximum of 3 images per request.
+- Image input: decoded JPEG/PNG/WebP, at most 40 megapixels and 12,000 px on either edge; output bounded to 1600 px on the longest edge as JPEG quality 82.
 - Description: 2,000 characters.
 - Notes/conditions: 1,000 characters each.
 - Pagination: default 20, maximum 50.
@@ -142,7 +145,7 @@ Per-IP request limits are per-process in the MVP; production also applies proxy-
 
 - Structured logs with request ID, method, path, status, duration, actor UUID where authenticated.
 - Do not log passwords, tokens, Authorization headers, request bodies, query search text, email, phone, image data, or storage paths.
-- Append-only quote/request status histories are the business audit trail.
+- Append-only quote/request status histories are the target business audit trail. Stage 4 stores current status plus transition timestamps on `repair_requests`; append-only history tables are still pending.
 - Operator approvals, suspensions, catalogue changes, and admin promotion are logged.
 - Security events: repeated login failures, repeated 403/404 on protected objects, upload rejection spikes, refresh-token reuse.
 - No external APM in the MVP; optional free error tracking must be scrubbed and consented.
@@ -158,7 +161,7 @@ Per-IP request limits are per-process in the MVP; production also applies proxy-
 ## 6. Database security
 
 - Roles: owner, migrator, runtime app; runtime cannot alter schema or role permissions.
-- Audit/history tables: app role can `INSERT`/`SELECT`, not `UPDATE`/`DELETE`.
+- Audit/history tables (when added): app role can `INSERT`/`SELECT`, not `UPDATE`/`DELETE`.
 - No superuser connection from the API.
 - PostgreSQL is localhost-only in development and private in production.
 - TLS in production; verify certificates where supported.
@@ -172,18 +175,18 @@ Per-IP request limits are per-process in the MVP; production also applies proxy-
 
 ## 7. Image upload security
 
-1. Owner-only upload to a draft.
-2. Maximum 3 images, 8 MB each, streaming size cap.
-3. Allow only JPEG/PNG/WebP verified by content, not filename.
-4. Reject SVG, GIF, HEIC, PDF, archives, malformed files.
-5. Pixel/dimension limits and decompression-bomb protection.
-6. Re-encode; strip EXIF/GPS/XMP; bound output to approximately 1600 px.
-7. Random server-generated storage keys; private storage outside web root.
-8. Serve only through an authenticated authorization endpoint as `image/jpeg`, `nosniff`, private/no-store.
-9. Owner/eligible shop/accepted shop/admin access only; 404 otherwise.
-10. Delete drafts/orphans after 7 days; terminal request images after 90 days.
+1. Owner-only upload to a draft; non-draft or non-owner requests return `409`/`404`.
+2. Maximum 3 images, 8 MB streaming cap per image, and a 8,650,752-byte multipart body cap.
+3. Allow only JPEG/PNG/WebP verified from decoded content, never filename or client content type.
+4. Reject SVG, GIF, HEIC, PDF, archives, malformed files, and images over 40 megapixels or 12,000 px per edge.
+5. Pillow decompression-bomb limits protect against pixel bombs; EXIF orientation is applied before resizing.
+6. Re-encode as JPEG quality 82 with metadata stripped (EXIF/GPS/XMP/ICC); bound the longest edge to 1600 px and flatten alpha onto white.
+7. Random server-generated storage keys `{request_uuid}/{uuid4_hex}.jpg`; private storage outside the web root, directories `0700`, files written atomically with mode `0600`.
+8. Serve only through the authenticated owner-scoped endpoint as `image/jpeg`, with global `nosniff`, `Cache-Control: private, no-store`, and inline disposition.
+9. Stage 4 permits owner access only; eligible-shop/accepted-shop/admin access is deferred to later stages and must retain the same 404 behaviour for unauthorized callers.
+10. Delete drafts/orphans after 7 days; terminal request images after 90 days. These cleanup jobs are specified but not yet scheduled; overdue submitted requests expire lazily after 14 days.
 11. No antivirus in MVP; document residual risk.
-12. No OCR/AI; warn users about visible personal information.
+12. No OCR/AI; warn users about visible personal information. The mobile picker compresses before upload and the server re-encodes again.
 
 ## 8. Privacy and legal
 
@@ -191,7 +194,7 @@ Per-IP request limits are per-process in the MVP; production also applies proxy-
 - No IMEI, serial number, national ID, exact address, or payment data.
 - Area-level locality only; exact meeting details are exchanged directly between customer and selected shop.
 - Customer contact is hidden until acceptance and consent.
-- Photos are shared with eligible shops; the UI must explain this before upload.
+- Photos are private to the request owner in Stage 4. Before eligible-shop sharing is enabled, the UI must explain that sharing and tests must prove ineligible shops still receive `404`.
 - Account deletion triggers anonymization and session revocation while retaining de-identified operational records.
 - Nepal’s data-protection framework is evolving; obtain local legal review before public launch.
 - Publish privacy policy, terms, estimate disclaimer, and shop terms before the pilot expands beyond invited users.

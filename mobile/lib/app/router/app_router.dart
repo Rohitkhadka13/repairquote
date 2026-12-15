@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../app/theme/app_spacing.dart';
 import '../../features/auth/presentation/bloc/auth_bloc.dart';
@@ -11,8 +12,13 @@ import '../../features/auth/presentation/pages/splash_page.dart';
 import '../../features/auth/presentation/pages/welcome_page.dart';
 import '../../features/catalog/domain/catalog_repository.dart';
 import '../../features/catalog/presentation/bloc/catalog_cubit.dart';
-import '../../features/catalog/presentation/pages/catalog_page.dart';
 import '../../features/home/presentation/pages/home_page.dart';
+import '../../features/requests/domain/request_repository.dart';
+import '../../features/requests/presentation/bloc/request_detail_cubit.dart';
+import '../../features/requests/presentation/bloc/request_wizard_cubit.dart';
+import '../../features/requests/presentation/pages/request_detail_page.dart';
+import '../../features/requests/presentation/pages/request_wizard_page.dart';
+import '../../features/requests/presentation/pages/requests_page.dart';
 import '../../l10n/generated/app_localizations.dart';
 
 /// Central route paths. Paths and names are added only when a screen exists.
@@ -22,7 +28,9 @@ abstract final class RoutePaths {
   static const String login = '/login';
   static const String register = '/register';
   static const String home = '/home';
-  static const String catalog = '/catalog';
+  static const String requests = '/requests';
+  static const String requestNew = '/requests/new';
+  static const String requestDetail = '/requests/:id';
 }
 
 abstract final class RouteNames {
@@ -31,12 +39,16 @@ abstract final class RouteNames {
   static const String login = 'login';
   static const String register = 'register';
   static const String home = 'home';
-  static const String catalog = 'catalog';
+  static const String requests = 'requests';
+  static const String requestNew = 'requestNew';
+  static const String requestDetail = 'requestDetail';
 }
 
 GoRouter createAppRouter({
   required AuthBloc authBloc,
   required CatalogRepository catalogRepository,
+  required RequestRepository requestRepository,
+  required PhotoPicker photoPicker,
 }) {
   return GoRouter(
     initialLocation: RoutePaths.splash,
@@ -47,6 +59,10 @@ GoRouter createAppRouter({
       final onWelcome = location == RoutePaths.welcome;
       final onAuthScreen =
           location == RoutePaths.login || location == RoutePaths.register;
+      final onProtectedScreen =
+          location == RoutePaths.home ||
+          location == RoutePaths.requests ||
+          location.startsWith('${RoutePaths.requests}/');
 
       if (status == AuthStatus.restoring) {
         return onSplash ? null : RoutePaths.splash;
@@ -62,7 +78,7 @@ GoRouter createAppRouter({
       if (onSplash) {
         return RoutePaths.welcome;
       }
-      if (location == RoutePaths.home || location == RoutePaths.catalog) {
+      if (onProtectedScreen) {
         return RoutePaths.login;
       }
       return null;
@@ -94,12 +110,46 @@ GoRouter createAppRouter({
         builder: (context, state) => const HomePage(),
       ),
       GoRoute(
-        path: RoutePaths.catalog,
-        name: RouteNames.catalog,
-        builder: (context, state) => BlocProvider<CatalogCubit>(
-          create: (_) => CatalogCubit(repository: catalogRepository)..load(),
-          child: const CatalogPage(),
+        path: RoutePaths.requestNew,
+        name: RouteNames.requestNew,
+        builder: (context, state) => MultiBlocProvider(
+          providers: [
+            BlocProvider<CatalogCubit>(
+              create: (_) =>
+                  CatalogCubit(repository: catalogRepository)..load(),
+            ),
+            BlocProvider<RequestWizardCubit>(
+              create: (_) => RequestWizardCubit(
+                repository: requestRepository,
+                photoPicker: photoPicker,
+                clientRequestId: const Uuid().v4(),
+              ),
+            ),
+          ],
+          child: RequestWizardPage(
+            repository: requestRepository,
+            draftId: state.uri.queryParameters['draftId'],
+          ),
         ),
+      ),
+      GoRoute(
+        path: RoutePaths.requestDetail,
+        name: RouteNames.requestDetail,
+        builder: (context, state) {
+          final requestId = state.pathParameters['id'] ?? '';
+          return BlocProvider<RequestDetailCubit>(
+            create: (_) => RequestDetailCubit(repository: requestRepository),
+            child: RequestDetailPage(
+              requestId: requestId,
+              repository: requestRepository,
+            ),
+          );
+        },
+      ),
+      GoRoute(
+        path: RoutePaths.requests,
+        name: RouteNames.requests,
+        builder: (context, state) => const RequestsPage(),
       ),
     ],
     errorBuilder: (context, state) {

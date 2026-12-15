@@ -59,12 +59,20 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
 class BodySizeLimitMiddleware(BaseHTTPMiddleware):
     """Rejects declared request bodies above the configured limit.
 
-    Streaming uploads are additionally bounded by the image pipeline in Stage 4.
+    Multipart uploads have a larger, separately configured allowance. Streaming
+    reads inside the image pipeline enforce the per-image cap even when a
+    request omits Content-Length.
     """
 
-    def __init__(self, app: ASGIApp, max_body_bytes: int) -> None:
+    def __init__(
+        self,
+        app: ASGIApp,
+        max_body_bytes: int,
+        max_multipart_body_bytes: int,
+    ) -> None:
         super().__init__(app)
         self.max_body_bytes = max_body_bytes
+        self.max_multipart_body_bytes = max_multipart_body_bytes
 
     async def dispatch(
         self,
@@ -84,7 +92,13 @@ class BodySizeLimitMiddleware(BaseHTTPMiddleware):
                         error_type="bad-request",
                         request=request,
                     )
-                if declared_length > self.max_body_bytes:
+                content_type = request.headers.get("content-type", "")
+                limit = (
+                    self.max_multipart_body_bytes
+                    if content_type.lower().startswith("multipart/form-data")
+                    else self.max_body_bytes
+                )
+                if declared_length > limit:
                     return problem_response(
                         status_code=413,
                         title="Request too large",

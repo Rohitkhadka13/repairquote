@@ -16,6 +16,8 @@ def create_database_engine(settings: Settings) -> Engine:
         max_overflow=settings.database_max_overflow,
         connect_args={
             "connect_timeout": settings.database_connect_timeout_seconds,
+            # Normalize timestamptz rendering regardless of the server locale.
+            "options": "-c timezone=UTC",
         },
     )
 

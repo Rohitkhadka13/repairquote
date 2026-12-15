@@ -1,8 +1,8 @@
 # Development Log
 
-- **Last updated:** 2026-12-13
-- **Current stage:** Stage 3 — public catalogue implemented locally; Stage 4 next
-- **Application code:** Flutter auth and catalogue flows plus FastAPI auth/users/catalogue APIs exist
+- **Last updated:** 2026-12-15
+- **Current stage:** Stage 4 — repair requests and private images implemented locally; Stage 5 next
+- **Application code:** Flutter auth, catalogue, and request flows plus FastAPI auth/users/catalogue/request APIs exist
 
 ## 2026-12-10 — Stage 0
 
@@ -267,6 +267,75 @@ Stage 4 — repair requests and private images:
 3. Add scoped consumer request endpoints with client idempotency UUIDs.
 4. Add the Flutter request wizard, draft resume, photo flow, and request list/detail.
 5. Add IDOR, upload, duplicate-submission, and draft-resume tests.
+
+## 2026-12-15 — Stage 4
+
+### Completed
+
+- Backend schema and service:
+  - Added `repair_requests` and `repair_request_images` tables in migration `0004_repair_requests`, applied to the test and development databases with no model drift.
+  - Draft creation requires a device choice (exactly one of catalogue model or unlisted label) and leaves category, description, and area nullable until submit. Draft rows may stay incomplete; submitted, accepted, and expired rows require all three fields at the database level.
+  - `PATCH` supports partial draft edits, explicitly nullable fields, and device switching. Drafts are the only editable state.
+  - State transitions enforce `draft → submitted/cancelled`, `submitted → accepted/cancelled/expired`, and terminal accepted/cancelled/expired. Submit and cancel are idempotent; submit validates completeness.
+  - Submitted requests expire lazily after 14 days on owner reads and transitions. Draft cleanup (7 days) and terminal image cleanup (90 days) remain documented but unscheduled.
+  - Owner-only scoping returns `404` for another user's request or image. All request and image endpoints are authenticated.
+- Backend image pipeline:
+  - Added Pillow and `python-multipart`; multipart requests use an 8,650,752-byte body cap separate from the 1 MB JSON limit, with a streaming 8 MB per-image cap.
+  - Detects JPEG/PNG/WebP by decoded content, rejects malformed/unsupported files, enforces 40 MP and 12,000 px input limits, applies EXIF orientation, flattens alpha, bounds the longest edge to 1600 px, and re-encodes to JPEG quality 82 with metadata stripped.
+  - Stores files under random `{request_uuid}/{uuid4_hex}.jpg` keys in private local storage outside the web root, writing atomically with mode `0600`.
+  - Serves images to the owner only as `image/jpeg` with `Cache-Control: private, no-store`, inline disposition, and global `nosniff`.
+  - Added per-user throttles: request creation 5/day, upload 20/hour, image reads 120/hour.
+  - Normalized database sessions to UTC so timestamps render consistently.
+- Flutter:
+  - Added repair-request entities, typed failures, repository contract, Freezed/json DTOs, Dio API client, failure mapper, and `image_picker`-backed photo picker that compresses to 1600 px/quality 82 without full metadata.
+  - Added a shared root `RequestsCubit`, route-scoped `RequestWizardCubit` and `RequestDetailCubit`, and `CatalogCubit.hydrateSelection(...)` for resuming saved drafts.
+  - Replaced the `/catalog` route with protected `/requests/new`, `/requests`, and `/requests/:id` routes. Home now shows the latest draft or submitted request and links to the list.
+  - Built the four-step wizard (device → problem/photos → area → review) with server-backed draft creation after step 1, immediate photo upload, retry/remove for failed photos, submit disabled while photos are pending, discard confirmation, and resume at the first incomplete step.
+  - Built the owner-scoped request list and detail screens, including authenticated image loading through the repository rather than unauthenticated URLs and cancel confirmation for drafts/submitted requests.
+  - Rebuilt widget coverage around the request flow and added unit tests for the request API client, failure mapper, request cubit, and wizard cubit.
+- Documentation:
+  - Reconciled API contracts from the older all-fields create body to partial drafts, documented PATCH/completeness rules, idempotent create status codes, response shape, image pipeline limits/headers, and owner-only Stage 4 image access.
+  - Updated database schema, security design, roadmap, README, and setup notes for Stage 4.
+
+### Verification executed
+
+- Backend:
+  - `uv run ruff format --check .`, `uv run ruff check .`, `uv run mypy app tests`: clean.
+  - `uv run pytest`: 110 passed against PostgreSQL 16.16.
+  - `uv run alembic check`: no model drift at `0004_repair_requests`.
+- Mobile:
+  - `dart format --output=none --set-exit-if-changed lib test`: clean.
+  - `flutter analyze`: no issues.
+  - `flutter test`: 101 passed.
+  - `flutter build apk --debug`: succeeded; produced `mobile/build/app/outputs/flutter-apk/app-debug.apk`.
+
+### Environment notes and unverified items
+
+- GitHub Actions still has not run remotely. Do not claim CI green until the workflow is pushed and completes.
+- Docker Compose remains unexecuted locally because Docker is unavailable. PostgreSQL behavior was verified on a Homebrew PostgreSQL 16.16 cluster.
+- The Stage 4 debug APK was built but not installed for an on-device smoke test. The photo picker on a real/emulated Android gallery and full request submission through the live API remain to be exercised manually.
+- Per-user request/image throttles and per-IP throttles are per process; multi-worker deployment needs proxy-level limits or shared storage.
+- Email verification and password reset remain blocked on a transactional-email provider.
+- Flutter still warns that applying the Kotlin Gradle Plugin will require migration to built-in Kotlin in a future SDK; non-blocking for Stage 4.
+
+### Decisions
+
+- Draft creation is device-only so the server owns draft resume and the wizard can collect photos before submit.
+- The mobile client creates the draft after step 1, uploads photos immediately while the draft exists, and blocks submit while uploads/deletes are pending.
+- Photos are re-encoded twice by design: `image_picker` compresses for mobile data, then the server validates and re-encodes authoritatively.
+- Stage 4 image reads are owner-only; eligible/accepted shop access is deferred to Stages 5–6 with new authorization tests.
+- Mobile renders private images by fetching bytes through the authenticated repository and `Image.memory`; `Image.network` is not used for private images.
+- Append-only request status history and scheduled retention cleanup are deferred; current status and transition timestamps are stored on the request row.
+
+### Next
+
+Stage 5 — shop onboarding and inbox:
+
+1. Add business, member, location, service-area, and category tables with a migration.
+2. Add pending business creation, owner-only profile/categories/areas endpoints, and operator approval/suspension CLI.
+3. Implement shop eligibility (active business, matching area/category, open request, own-member exclusion) and scoped inbox/detail endpoints.
+4. Add Flutter onboarding, pending state, dashboard, inbox, and request detail.
+5. Add authorization tests for pending, suspended, ineligible, and own-member cases.
 
 ## Log rules
 

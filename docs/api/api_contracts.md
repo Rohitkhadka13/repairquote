@@ -1,7 +1,7 @@
 # RepairQuote — API Contracts and Conventions
 
-- **Status:** Stage 3 auth/users and public catalogue implemented
-- **Last updated:** 2026-12-13
+- **Status:** Stage 4 repair requests and private images implemented
+- **Last updated:** 2026-12-14
 - **Base path:** `/api/v1`
 - **Source of truth at implementation:** generated OpenAPI schema from FastAPI
 - **Transport:** HTTPS only in deployment; JSON except image upload/download
@@ -158,33 +158,83 @@ A newly created business is `pending`; inbox and quote endpoints remain inaccess
 
 | Method | Path | Access | Purpose |
 |---|---|---|---|
-| POST | `/repair-requests` | Consumer | Create draft with `client_request_id` |
-| GET | `/repair-requests?status=&limit=&offset=` | Consumer | Own requests |
+| POST | `/repair-requests` | Consumer | Create or idempotently return a draft with `client_request_id` |
+| GET | `/repair-requests?status=&limit=&offset=` | Consumer | Own requests; lazily expires overdue submitted requests |
 | GET | `/repair-requests/{id}` | Owner | Request detail |
-| PATCH | `/repair-requests/{id}` | Owner, draft only | Edit device/category/description/area |
-| POST | `/repair-requests/{id}/submit` | Owner, draft | Validate and submit |
-| POST | `/repair-requests/{id}/cancel` | Owner, before acceptance | Cancel and close open quotes |
+| PATCH | `/repair-requests/{id}` | Owner, draft only | Partially edit device/category/description/area |
+| POST | `/repair-requests/{id}/submit` | Owner, draft | Validate and submit; safe to retry |
+| POST | `/repair-requests/{id}/cancel` | Owner, draft or submitted | Cancel; safe to retry |
 | POST | `/repair-requests/{id}/images` | Owner, draft | Multipart image upload |
 | DELETE | `/repair-requests/{id}/images/{image_id}` | Owner, draft | Remove image |
-| GET | `/repair-requests/{id}/images/{image_id}` | Owner / eligible shop / accepted shop / admin | Stream private image |
-| GET | `/repair-requests/{id}/quotes` | Owner | Current quotes for comparison |
+| GET | `/repair-requests/{id}/images/{image_id}` | Owner (Stage 4) | Stream private image |
+| GET | `/repair-requests/{id}/quotes` | Owner | Current quotes for comparison (Stage 6) |
 
 **Create draft body:**
 
 ```json
 {
   "client_request_id": "7c1f0f95-7f75-4ad7-a8dc-8f4f5ecf3d61",
-  "device_model_id": "…",
-  "custom_device_label": null,
-  "repair_category_id": "…",
-  "description": "Cracked screen on the top-right corner.",
-  "area_id": "…"
+  "device_model_id": "…"
 }
 ```
 
-Exactly one of `device_model_id` or `custom_device_label` is required. Repeating the same `client_request_id` returns the existing draft instead of creating a duplicate.
+- `client_request_id` and exactly one of `device_model_id` or `custom_device_label` are required.
+- `repair_category_id`, `description`, and `area_id` are optional on create so the wizard can save the device first and collect photos before submission. They must be present at submit time.
+- The first create returns `201`; replaying the same `client_request_id` for the same user returns the existing row with `200`, including a concurrent retry.
+- A device model must be active and belong to an active brand. A custom label is trimmed, non-blank, and at most 120 characters.
+- Unknown fields, client-supplied ownership/status, or both device choices return `422`.
 
-**Image upload:** one multipart `file` per request; JPEG/PNG/WebP; maximum 3 per request; 8 MB raw; server re-encodes and strips metadata.
+**PATCH draft body:** send any subset of `device_model_id`, `custom_device_label`, `repair_category_id`, `description`, and `area_id`. Omitted fields are unchanged; explicitly sending `null` clears an optional category, description, or area. Only one device choice may be supplied, and neither device field may be null. Editing a non-draft returns `409`.
+
+**Request response:**
+
+```json
+{
+  "id": "…",
+  "client_request_id": "…",
+  "status": "draft",
+  "device_model": {
+    "id": "…", "brand_id": "…", "brand_name": "Samsung",
+    "name": "Galaxy A15", "release_year": 2023
+  },
+  "custom_device_label": null,
+  "repair_category": { "id": "…", "name": "Screen replacement", "slug": "screen-replacement" },
+  "description": "Cracked screen on the top-right corner.",
+  "area": { "id": "…", "district_id": "…", "district_name": "Kathmandu", "name": "Thamel" },
+  "images": [
+    {
+      "id": "…", "content_type": "image/jpeg", "byte_size": 184320,
+      "width": 1600, "height": 1200,
+      "created_at": "2026-02-01T09:00:00Z",
+      "url": "/api/v1/repair-requests/…/images/…"
+    }
+  ],
+  "image_count": 1,
+  "created_at": "2026-02-01T09:00:00Z",
+  "updated_at": "2026-02-01T09:00:00Z",
+  "submitted_at": null,
+  "cancelled_at": null,
+  "expired_at": null,
+  "expires_at": null
+}
+```
+
+`images` is ordered by position, and `image_count` matches its length. `expires_at` is `submitted_at + 14 days`, so it is null for a draft and remains the original deadline after acceptance.
+
+**State rules:**
+
+- `draft → submitted` or `draft → cancelled`.
+- `submitted → accepted` (Stage 6), `submitted → cancelled`, or `submitted → expired`.
+- `accepted`, `cancelled`, and `expired` are terminal. Duplicate submit/cancel requests return the current row instead of conflicting.
+- Submit requires a device, repair category, non-blank description, and area. Missing fields return `422` with a field error.
+- Submitted requests older than 14 days are lazily transitioned to `expired` on owner reads and transitions. Draft cleanup (7 days) and terminal image retention (90 days) are documented but deferred to a scheduled job.
+- Any request or image owned by another user returns `404`.
+
+**Image upload:** one multipart `file` per request; JPEG/PNG/WebP verified by decoded content; maximum 3 images per request; 8 MB per image; 8,650,752-byte multipart body cap. The server applies EXIF orientation, flattens transparency onto white, bounds the longest edge to 1600 px, re-encodes as JPEG quality 82, strips EXIF/GPS/XMP/ICC, and stores the bytes under a random server key outside the web root. Upload returns `201` with the image row. Uploading a fourth image returns `422`; an unsupported/malformed image returns `415`; an oversized body returns `413`; a non-draft request returns `409`.
+
+**Image download:** returns `image/jpeg` with `X-Content-Type-Options: nosniff` (global middleware), `Cache-Control: private, no-store`, and `Content-Disposition: inline`. Stage 4 authorizes the request owner only; eligible and accepted shops are added with Stage 5/6 authorization. Missing files and inaccessible images return `404`.
+
+**Throttles:** request creation 5/day/user, image upload 20/hour/user, image reads 120/hour/user. These limits are per process in the MVP and return `429` with `Retry-After`.
 
 ### Quotes — consumer
 

@@ -20,8 +20,9 @@ def clean_database_tables(test_settings: Settings) -> Iterator[None]:
         with engine.begin() as connection:
             connection.execute(
                 text(
-                    "TRUNCATE TABLE areas, districts, device_models, device_brands, "
-                    "repair_categories, refresh_tokens, users "
+                    "TRUNCATE TABLE repair_request_images, repair_requests, areas, "
+                    "districts, device_models, device_brands, repair_categories, "
+                    "refresh_tokens, users "
                     "RESTART IDENTITY CASCADE"
                 )
             )

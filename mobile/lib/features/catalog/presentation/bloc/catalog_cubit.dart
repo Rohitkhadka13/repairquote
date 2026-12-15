@@ -335,6 +335,69 @@ class CatalogCubit extends Cubit<CatalogState> {
     );
   }
 
+  /// Restores selections from a saved request draft.
+  ///
+  /// Models and areas are refreshed in the background so the pickers remain
+  /// usable, while the saved selections stay visible even if a catalogue row
+  /// was deactivated after the draft was created.
+  Future<void> hydrateSelection({
+    DeviceModel? deviceModel,
+    String? customDeviceLabel,
+    RepairCategory? repairCategory,
+    District? district,
+    Area? area,
+  }) async {
+    if (isClosed) {
+      return;
+    }
+
+    _modelSearchDebounce?.cancel();
+    _modelRequestId += 1;
+    _areaRequestId += 1;
+
+    final label = customDeviceLabel?.trim() ?? '';
+    final hasCustomDevice = label.isNotEmpty;
+    final brand = deviceModel == null
+        ? null
+        : DeviceBrand(
+            id: deviceModel.brandId,
+            name: deviceModel.brandName,
+            slug: '',
+          );
+
+    emit(
+      state.copyWith(
+        selectedBrand: brand,
+        selectedModel: deviceModel,
+        selectedCategory: repairCategory,
+        selectedDistrict: district,
+        selectedArea: area,
+        customDeviceLabel: hasCustomDevice ? label : '',
+        isCustomDevice: hasCustomDevice,
+        models: const [],
+        areas: const [],
+        modelStatus: brand == null
+            ? CatalogSectionStatus.idle
+            : CatalogSectionStatus.loading,
+        areaStatus: district == null
+            ? CatalogSectionStatus.idle
+            : CatalogSectionStatus.loading,
+        modelFailure: null,
+        areaFailure: null,
+        modelQuery: '',
+        modelTotal: 0,
+        areaTotal: 0,
+      ),
+    );
+
+    if (brand != null) {
+      await _loadModels(brand, '');
+    }
+    if (district != null) {
+      await _loadAreas(district);
+    }
+  }
+
   @override
   Future<void> close() {
     _modelSearchDebounce?.cancel();

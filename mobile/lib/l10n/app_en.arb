@@ -56,8 +56,220 @@
   "homePhoneNotSet": "Not added",
   "homeStageNote": "Device, category, and area selection is available. Photo upload and request submission arrive in the next build.",
   "homeStartRequestTitle": "Start a repair request",
-  "homeStartRequestBody": "Choose your phone, the repair problem, and your area.",
-  "homeStartRequestCta": "Choose device and area",
+  "homeStartRequestBody": "Describe the problem, add up to three private photos, and choose your area.",
+  "homeStartRequestCta": "Start a repair request",
+  "homeRequestsTitle": "Your requests",
+  "homeRequestsLoading": "Loading your requests...",
+  "homeRequestsError": "Could not load your requests.",
+  "homeDraftTitle": "Draft in progress",
+  "homeDraftBody": "Continue where you left off. Your draft is saved to your account.",
+  "homeContinueDraft": "Continue draft",
+  "homeSubmittedTitle": "Request submitted",
+  "homeSubmittedBody": "Your request is private to you. Shop matching and estimates are not available yet.",
+  "homeViewRequest": "View request",
+  "homeSeeAllRequests": "See all requests",
+  "requestsTitle": "My requests",
+  "requestsNew": "New request",
+  "requestsLoading": "Loading requests...",
+  "requestsLoadFailedTitle": "Requests unavailable",
+  "requestsEmptyTitle": "No requests yet",
+  "requestsEmptyBody": "Start a request to describe a repair problem and add photos.",
+  "requestsEmptyCta": "Start a repair request",
+  "requestsPrivateNote": "Only you can see these requests and their photos.",
+  "requestsDraft": "Draft",
+  "requestsSubmitted": "Submitted",
+  "requestsAccepted": "Accepted",
+  "requestsCancelled": "Cancelled",
+  "requestsExpired": "Expired",
+  "requestsPhotoCount": "{count, plural, =0{No photos} =1{1 photo} other{{count} photos}}",
+  "@requestsPhotoCount": {
+    "description": "Number of private photos attached to a request.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "requestsUpdated": "Updated {date}",
+  "@requestsUpdated": {
+    "description": "Last update time on a request card.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "requestsNoProblem": "Problem not set",
+  "requestsNoArea": "Area not set",
+  "requestsLimited": "Showing your latest 50 requests.",
+  "requestRetry": "Try again",
+  "wizardTitle": "New request",
+  "wizardEditTitle": "Edit draft",
+  "wizardStepProgress": "Step {current} of {total}",
+  "@wizardStepProgress": {
+    "description": "Progress label in the request wizard.",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "wizardDeviceTitle": "Which phone needs repair?",
+  "wizardDeviceBody": "Choose the brand and model, or enter the model if it is not listed.",
+  "wizardDeviceValidation": "Choose a device model or enter one manually.",
+  "wizardContinue": "Continue",
+  "wizardSaving": "Saving...",
+  "wizardProblemTitle": "What needs repair?",
+  "wizardProblemBody": "Choose the closest problem and describe what you notice.",
+  "wizardDescriptionLabel": "Description",
+  "wizardDescriptionHint": "For example: Screen cracked in the top-right corner after a fall.",
+  "wizardDescriptionHelper": "Do not include your address or ID. {count}/2000",
+  "@wizardDescriptionHelper": {
+    "description": "Character counter under the problem description.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "wizardProblemValidation": "Choose a repair problem and add a short description.",
+  "wizardPhotoTitle": "Photos (optional)",
+  "wizardPhotoBody": "Add up to 3 photos. They are private to your request.",
+  "wizardAddPhoto": "Add photo",
+  "wizardPhotoSlotCount": "{count}/3 photos",
+  "@wizardPhotoSlotCount": {
+    "description": "Photo slot usage in the wizard.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "wizardPhotoUploading": "Uploading...",
+  "wizardPhotoUploadFailed": "Upload failed. Retry or remove this photo.",
+  "wizardPhotoRetry": "Retry",
+  "wizardPhotoRemove": "Remove",
+  "wizardPhotoDeleteTooltip": "Remove photo",
+  "wizardPhotoTooLarge": "That photo is too large. Choose one under 8 MB.",
+  "wizardPhotoPickerFailed": "Could not open your photo library.",
+  "wizardPhotoPendingBlock": "Wait for photos to upload, or retry or remove failed photos, before submitting.",
+  "wizardAreaTitle": "Where is the repair needed?",
+  "wizardAreaBody": "Choose a district and area. Your exact address is never shown.",
+  "wizardAreaValidation": "Choose a district and area.",
+  "wizardReviewTitle": "Review your request",
+  "wizardReviewBody": "Check the details before submitting. You can still go back and edit.",
+  "wizardReviewDevice": "Device",
+  "wizardReviewProblem": "Problem",
+  "wizardReviewDescription": "Description",
+  "wizardReviewArea": "Area",
+  "wizardReviewPhotos": "Photos",
+  "wizardReviewNoPhotos": "No photos added",
+  "wizardEdit": "Edit",
+  "wizardReviewNote": "Your request and photos are private to you. Shop matching and estimates are not available in this build.",
+  "wizardSubmitCta": "Submit request",
+  "wizardSubmitting": "Submitting...",
+  "wizardDraftLoadFailedTitle": "Could not open this draft",
+  "wizardDraftLoadConflict": "This request can no longer be edited.",
+  "wizardDiscardDraft": "Discard draft",
+  "wizardDiscardDraftTitle": "Discard this draft?",
+  "wizardDiscardDraftBody": "The draft and its photos will be deleted. This cannot be undone.",
+  "wizardDiscardDraftConfirm": "Discard",
+  "wizardDraftSaved": "Draft saved",
+  "wizardRequestSubmitted": "Request submitted",
+  "requestDetailTitle": "Request",
+  "requestDetailLoading": "Loading request...",
+  "requestDetailLoadFailedTitle": "Request unavailable",
+  "requestDetailDescriptionTitle": "Description",
+  "requestDetailDescriptionEmpty": "No description",
+  "requestDetailPhotosTitle": "Photos",
+  "requestDetailNoPhotos": "No photos",
+  "requestDetailCreatedAtLabel": "Created",
+  "requestDetailUpdatedAtLabel": "Updated",
+  "requestDetailSubmittedAtLabel": "Submitted",
+  "requestDetailExpiresAtLabel": "Expires",
+  "requestDetailCancelledAtLabel": "Cancelled",
+  "requestDetailExpiredAtLabel": "Expired",
+  "requestDetailSubmittedAt": "Submitted {date}",
+  "@requestDetailSubmittedAt": {
+    "description": "Submission timestamp on request detail.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "requestDetailUpdatedAt": "Updated {date}",
+  "@requestDetailUpdatedAt": {
+    "description": "Last update timestamp on request detail.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "requestDetailExpiresAt": "Expires {date}",
+  "@requestDetailExpiresAt": {
+    "description": "Expiry timestamp on request detail.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "requestDetailCancelledAt": "Cancelled {date}",
+  "@requestDetailCancelledAt": {
+    "description": "Cancellation timestamp on request detail.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "requestDetailExpiredAt": "Expired {date}",
+  "@requestDetailExpiredAt": {
+    "description": "Expiry timestamp on request detail.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "requestDetailCreatedAt": "Created {date}",
+  "@requestDetailCreatedAt": {
+    "description": "Creation timestamp on request detail.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "requestDetailContinueEditing": "Continue editing",
+  "requestDetailCancelRequest": "Cancel request",
+  "requestDetailCancelTitle": "Cancel this request?",
+  "requestDetailCancelBody": "The request is kept in your history, but it will no longer be active.",
+  "requestDetailCancelConfirm": "Cancel request",
+  "requestDetailKeep": "Keep request",
+  "requestDetailPrivateNote": "Only you can see this request and its photos.",
+  "requestDetailDraftNote": "This draft is private. Submit it when you are ready.",
+  "requestDetailSubmittedNote": "Your request is saved privately. Shop matching and estimates are not available in this build.",
+  "requestDetailAcceptedNote": "This request was accepted. Shop contact details arrive in a later build.",
+  "requestDetailStatusLabel": "Status",
+  "requestDetailDeviceLabel": "Device",
+  "requestDetailProblemLabel": "Problem",
+  "requestDetailAreaLabel": "Area",
+  "requestDetailPhotosLabel": "Photos",
+  "requestNetworkError": "Could not reach RepairQuote. Check your connection and try again.",
+  "requestRateLimited": "Too many requests. Wait a moment and try again.",
+  "requestValidationError": "Check the request details and try again.",
+  "requestConflictError": "This request can no longer be changed.",
+  "requestNotFoundError": "This request is not available.",
+  "requestImageTooLarge": "The photo is too large. Choose one under 8 MB.",
+  "requestUnsupportedImage": "Choose a JPEG, PNG, or WebP photo.",
+  "requestServerError": "RepairQuote is temporarily unavailable. Try again shortly.",
+  "requestUnknownError": "Something went wrong. Try again.",
   "homeSignOut": "Sign out",
   "homeSignOutAll": "Sign out of all devices",
   "homeSignOutAllConfirmTitle": "Sign out everywhere?",

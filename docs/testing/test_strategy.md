@@ -1,7 +1,7 @@
 # RepairQuote — Test Strategy
 
-- **Status:** Stage 3 authentication and catalogue suites implemented; later-stage feature suites pending
-- **Last updated:** 2026-12-13
+- **Status:** Stage 4 authentication, catalogue, and repair-request/image suites implemented; later-stage feature suites pending
+- **Last updated:** 2026-12-15
 - **Applies to:** FastAPI backend, Flutter Android app, database, security flows
 
 ## 1. Principles
@@ -236,8 +236,13 @@ Additional:
 
 ## 9. Status
 
-Stage 1 implemented and executed the foundation tests:
+Stages 1–4 are implemented and executed locally against PostgreSQL 16.16 and Flutter 3.50.3. Counts below are cumulative test-suite sizes, not a coverage claim.
 
-- Backend: 25 unit and integration tests, including PostgreSQL connectivity, runtime-role privilege denial, health/readiness, Problem Details, request IDs, body limits, security headers, configuration validation, and log formatting.
-- Mobile: 14 unit and widget tests covering configuration validation, the Dio factory, secure-storage forwarding, the launch screen, and not-found routing.
-- Both suites run locally against the documented toolchain; the same commands are wired into CI. Feature, authorization, and security-path tests listed above begin with their features in Stages 2–7.
+| Stage | Backend (`pytest`) | Mobile (`flutter test`) | Focus added |
+|---|---|---|---|
+| 1 — Foundations | 25 | 14 | Configuration, Dio factory, secure storage, health/readiness, Problem Details, body limits, security headers |
+| 2 — Authentication | 68 | 50 | Password hashing, JWT claims/expiry, refresh rotation/reuse/family revocation, suspension, lockout, throttling, profile updates, password change, auth routing guards |
+| 3 — Public catalogue | 88 | 77 | Catalogue filtering/sorting/pagination, inactive rows, literal-wildcard search, importer idempotency and deactivation, catalogue cubit races, unlisted-device fallback, selection flow |
+| 4 — Requests and images | 110 | 101 | Partial drafts, client-UUID idempotency, submit/cancel transitions, lazy 14-day expiry, owner-only 404 scoping, image validation/re-encode/metadata stripping, upload limits/throttles, wizard, draft resume, photo upload/retry, request list/detail |
+
+Backend checks (`ruff format --check`, `ruff check`, `mypy app tests`, `pytest`, `alembic check`) and mobile checks (`dart format`, `flutter analyze`, `flutter test`, debug APK build) pass locally; the same commands are wired into CI, which has not yet run on a remote repository. The Stage 4 debug APK has not been smoke-tested on an emulator or device, so photo picking from the Android gallery and a full live-API request submission remain manual QA items alongside the later-stage flows above.

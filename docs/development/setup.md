@@ -1,7 +1,7 @@
 # RepairQuote — Local Setup
 
-- **Status:** Stage 3 catalogue implemented; Android emulator smoke test partially completed
-- **Last updated:** 2026-12-13
+- **Status:** Stage 4 repair requests and private images implemented locally; Stage 3 Android emulator smoke test completed; Stage 4 on-device smoke test pending
+- **Last updated:** 2026-12-15
 - **Platforms:** macOS or Linux for development; Android app and PostgreSQL-backed API
 
 ## 1. Prerequisites
@@ -101,6 +101,8 @@ curl http://127.0.0.1:8000/readyz
 
 Expected: both return `200`; `/readyz` checks `SELECT 1` as the runtime role. OpenAPI docs are available at `/docs` only in development and test environments.
 
+Uploaded request photos are written under `IMAGE_STORAGE_DIR`, which defaults to `backend/var/private-images` when the API runs from `backend/`. It must stay outside any public web root and is ignored by Git. Keep it writable by the API process; image directories are created `0700` and files `0600`.
+
 Backend checks:
 
 ```bash
@@ -187,7 +189,10 @@ Backend (see `backend/.env.example`):
 | `ACCESS_TOKEN_TTL_SECONDS`, `REFRESH_TOKEN_TTL_DAYS` | Session lifetimes |
 | `DATABASE_POOL_SIZE`, `DATABASE_MAX_OVERFLOW` | Bounded connection pool |
 | `DATABASE_CONNECT_TIMEOUT_SECONDS` | Database connection timeout |
-| `MAX_REQUEST_BODY_BYTES` | Declared body-size limit |
+| `MAX_REQUEST_BODY_BYTES` | Declared JSON body-size limit (default 1 MiB) |
+| `MAX_IMAGE_UPLOAD_BYTES` | Streaming per-image cap for request photo uploads (default 8 MiB) |
+| `MAX_MULTIPART_BODY_BYTES` | Multipart body allowance for one image plus overhead (default 8,650,752 bytes) |
+| `IMAGE_STORAGE_DIR` | Private image directory outside any public web root (default `var/private-images`, relative to the backend working directory); created on demand |
 
 Flutter:
 
@@ -210,6 +215,7 @@ Pilot release signing is configured in Stage 7. Generate a keystore outside the 
 - **Cleartext HTTP blocked on a physical device:** use a debug tunnel or HTTPS; release builds are HTTPS-only.
 - **Gradle download times out:** retry with a stable network. The wrapper pins Gradle 9.5.0.
 - **Flutter plugin conflict:** inspect `flutter pub deps` and resolve deliberately; do not blindly upgrade mid-stage.
+- **Image upload returns 5xx or images fail to load:** confirm `IMAGE_STORAGE_DIR` exists or can be created, is writable by the API process, and is not served directly by a web server.
 
 ## 10. CI
 

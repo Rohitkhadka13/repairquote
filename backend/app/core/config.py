@@ -1,5 +1,6 @@
 from enum import StrEnum
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -49,6 +50,23 @@ class Settings(BaseSettings):
         ge=1024,
         le=8_388_608,
     )
+    max_image_upload_bytes: int = Field(
+        default=8_388_608,
+        ge=1024,
+        le=8_388_608,
+    )
+    max_multipart_body_bytes: int = Field(
+        default=8_650_752,
+        ge=2048,
+        le=16_777_216,
+    )
+    image_storage_dir: Path = Path("var/private-images")
+
+    @model_validator(mode="after")
+    def validate_multipart_limit(self) -> "Settings":
+        if self.max_multipart_body_bytes <= self.max_image_upload_bytes:
+            raise ValueError("MAX_MULTIPART_BODY_BYTES must exceed MAX_IMAGE_UPLOAD_BYTES")
+        return self
 
     @field_validator("database_url", "migration_database_url")
     @classmethod

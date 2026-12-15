@@ -7,6 +7,7 @@ that module-level settings validation uses the test database and test secret.
 
 import os
 from collections.abc import Iterator
+from pathlib import Path
 
 os.environ.setdefault("APP_ENV", "test")
 os.environ.setdefault(
@@ -38,8 +39,9 @@ def test_settings() -> Settings:
 
 
 @pytest.fixture()
-def app(test_settings: Settings) -> FastAPI:
-    return create_app(test_settings)
+def app(test_settings: Settings, tmp_path: Path) -> FastAPI:
+    settings = test_settings.model_copy(update={"image_storage_dir": tmp_path / "private-images"})
+    return create_app(settings)
 
 
 @pytest.fixture()

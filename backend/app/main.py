@@ -17,6 +17,7 @@ from app.core.middleware import (
 from app.core.rate_limit import RateLimiter
 from app.core.security import TokenService, get_password_service
 from app.db.session import create_database_engine, create_session_factory
+from app.modules.repair_requests.images import PrivateImageStorage
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -28,6 +29,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         engine = create_database_engine(app_settings)
         app.state.engine = engine
         app.state.session_factory = create_session_factory(engine)
+        app.state.image_storage = PrivateImageStorage(app_settings.image_storage_dir)
         try:
             yield
         finally:
@@ -52,6 +54,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(
         BodySizeLimitMiddleware,
         max_body_bytes=app_settings.max_request_body_bytes,
+        max_multipart_body_bytes=app_settings.max_multipart_body_bytes,
     )
     app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(RequestContextMiddleware)

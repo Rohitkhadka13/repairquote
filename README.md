@@ -2,7 +2,7 @@
 
 RepairQuote helps smartphone owners in Nepal request indicative repair estimates from local repair shops before visiting them.
 
-> **Status: Stage 3 — public catalogue.** Accounts, sessions, the seeded Nepal device/repair/area catalogue, public catalogue endpoints, and the Flutter selection screen are implemented locally. Repair requests and image upload arrive in Stage 4.
+> **Status: Stage 4 — repair requests and private images.** Accounts, sessions, the seeded Nepal device/repair/area catalogue, repair requests with server-backed draft resume, private photo upload, and owner-only request views are implemented locally. Shop onboarding and the shop inbox arrive in Stage 5.
 
 ## Product promise
 
@@ -107,8 +107,8 @@ repairquote/
 
 ## Technology
 
-- Flutter 3.50.3 / Dart 3.14.3, BLoC, GoRouter, Dio, Freezed, json_serializable, GetIt, flutter_secure_storage, gen-l10n
-- Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2.x (sync), PostgreSQL 16, Alembic
+- Flutter 3.50.3 / Dart 3.14.3, BLoC, GoRouter, Dio, Freezed, json_serializable, GetIt, flutter_secure_storage, image_picker, gen-l10n
+- Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2.x (sync), PostgreSQL 16, Alembic, Pillow
 - pytest, Ruff, mypy, pip-audit
 - Docker Compose for local PostgreSQL
 - GitHub Actions for CI
@@ -124,4 +124,4 @@ repairquote/
 
 ## Development stages
 
-Stages 1–3 are implemented locally. Stage 4 adds repair requests and private image upload. See the [roadmap](docs/development/roadmap.md) and [development log](docs/development/development_log.md).
+Stages 1–4 are implemented locally. Stage 4 adds repair requests and private image upload; Stage 5 adds shop onboarding and the inbox. See the [roadmap](docs/development/roadmap.md) and [development log](docs/development/development_log.md).

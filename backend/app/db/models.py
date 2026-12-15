@@ -8,6 +8,11 @@ from app.modules.catalog.models import (
     District,
     RepairCategory,
 )
+from app.modules.repair_requests.models import (
+    RepairRequest,
+    RepairRequestImage,
+    RepairRequestStatus,
+)
 from app.modules.users.models import RefreshToken, User
 
 __all__ = [
@@ -18,5 +23,8 @@ __all__ = [
     "District",
     "RefreshToken",
     "RepairCategory",
+    "RepairRequest",
+    "RepairRequestImage",
+    "RepairRequestStatus",
     "User",
 ]

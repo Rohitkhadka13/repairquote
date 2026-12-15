@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import '../features/auth/presentation/bloc/auth_bloc.dart';
 import '../features/auth/presentation/bloc/auth_state.dart';
 import '../features/catalog/domain/catalog_repository.dart';
+import '../features/requests/domain/request_repository.dart';
+import '../features/requests/presentation/bloc/requests_cubit.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'router/app_router.dart';
 import 'theme/app_theme.dart';
@@ -16,11 +18,15 @@ class RepairQuoteApp extends StatefulWidget {
     super.key,
     required this.authBloc,
     required this.catalogRepository,
+    required this.requestRepository,
+    required this.photoPicker,
     this.router,
   });
 
   final AuthBloc authBloc;
   final CatalogRepository catalogRepository;
+  final RequestRepository requestRepository;
+  final PhotoPicker photoPicker;
 
   /// Optional router injection for tests.
   final GoRouter? router;
@@ -30,25 +36,42 @@ class RepairQuoteApp extends StatefulWidget {
 }
 
 class _RepairQuoteAppState extends State<RepairQuoteApp> {
+  late final RequestsCubit _requestsCubit = RequestsCubit(
+    repository: widget.requestRepository,
+  );
   late final GoRouter _router =
       widget.router ??
       createAppRouter(
         authBloc: widget.authBloc,
         catalogRepository: widget.catalogRepository,
+        requestRepository: widget.requestRepository,
+        photoPicker: widget.photoPicker,
       );
   StreamSubscription<AuthState>? _authSubscription;
+  late AuthStatus _lastAuthStatus = widget.authBloc.state.status;
 
   @override
   void initState() {
     super.initState();
-    _authSubscription = widget.authBloc.stream.listen((_) {
-      _router.refresh();
-    });
+    _authSubscription = widget.authBloc.stream.listen(_onAuthStateChanged);
+  }
+
+  void _onAuthStateChanged(AuthState state) {
+    _router.refresh();
+    if (state.status == AuthStatus.authenticated &&
+        _lastAuthStatus != AuthStatus.authenticated) {
+      unawaited(_requestsCubit.load());
+    } else if (state.status != AuthStatus.authenticated &&
+        _lastAuthStatus == AuthStatus.authenticated) {
+      _requestsCubit.clear();
+    }
+    _lastAuthStatus = state.status;
   }
 
   @override
   void dispose() {
     unawaited(_authSubscription?.cancel());
+    unawaited(_requestsCubit.close());
     if (widget.router == null) {
       _router.dispose();
     }
@@ -57,8 +80,11 @@ class _RepairQuoteAppState extends State<RepairQuoteApp> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider<AuthBloc>.value(
-      value: widget.authBloc,
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider<AuthBloc>.value(value: widget.authBloc),
+        BlocProvider<RequestsCubit>.value(value: _requestsCubit),
+      ],
       child: MaterialApp.router(
         onGenerateTitle: (context) => AppLocalizations.of(context).appName,
         debugShowCheckedModeBanner: false,

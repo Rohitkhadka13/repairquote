@@ -13,6 +13,10 @@ import '../../features/auth/presentation/bloc/auth_bloc.dart';
 import '../../features/catalog/data/catalog_api_client.dart';
 import '../../features/catalog/data/catalog_repository_impl.dart';
 import '../../features/catalog/domain/catalog_repository.dart';
+import '../../features/requests/data/image_picker_photo_picker.dart';
+import '../../features/requests/data/request_api_client.dart';
+import '../../features/requests/data/request_repository_impl.dart';
+import '../../features/requests/domain/request_repository.dart';
 import '../network/dio_factory.dart';
 import '../storage/secure_storage.dart';
 
@@ -55,6 +59,10 @@ Future<void> configureDependencies({
   final catalogRepository = CatalogRepositoryImpl(
     client: CatalogApiClient(dio: apiDio),
   );
+  final requestRepository = RequestRepositoryImpl(
+    client: RequestApiClient(dio: apiDio),
+  );
+  final photoPicker = ImagePickerPhotoPicker();
 
   appLocator
     ..registerSingleton<AppConfig>(config)
@@ -64,6 +72,8 @@ Future<void> configureDependencies({
     ..registerSingleton<AuthSessionEvents>(sessionEvents)
     ..registerSingleton<AuthRepository>(repository)
     ..registerSingleton<CatalogRepository>(catalogRepository)
+    ..registerSingleton<RequestRepository>(requestRepository)
+    ..registerSingleton<PhotoPicker>(photoPicker)
     ..registerLazySingleton<AuthBloc>(
       () => AuthBloc(
         repository: appLocator<AuthRepository>(),

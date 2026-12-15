@@ -1,7 +1,7 @@
 # RepairQuote â€” Database Schema and Data Rules
 
-- **Status:** Stage 3 users, sessions, and public catalogue implemented
-- **Last updated:** 2026-12-13
+- **Status:** Stage 4 repair requests and private image metadata implemented
+- **Last updated:** 2026-12-14
 - **Database:** PostgreSQL 16+
 - **Migration tool:** Alembic
 
@@ -42,7 +42,6 @@ erDiagram
     REPAIR_CATEGORIES ||--o{ BUSINESS_REPAIR_CATEGORIES : offered
 
     REPAIR_REQUESTS ||--o{ REPAIR_REQUEST_IMAGES : includes
-    REPAIR_REQUESTS ||--o{ REPAIR_REQUEST_STATUS_HISTORY : logs
     REPAIR_REQUESTS ||--o{ QUOTES : receives
 
     QUOTES ||--o{ QUOTE_STATUS_HISTORY : logs
@@ -169,6 +168,8 @@ Active means manually reviewed, not legally verified. The UI must not call it â€
 
 ### repair_requests
 
+Created by migration `0004_repair_requests`.
+
 | Column | Type / rule |
 |---|---|
 | `id` | UUID PK |
@@ -176,9 +177,9 @@ Active means manually reviewed, not legally verified. The UI must not call it â€
 | `client_request_id` | UUID, supplied by the client; unique `(consumer_user_id, client_request_id)` |
 | `device_model_id` | FK device_models, nullable, restrict |
 | `custom_device_label` | varchar(120), nullable |
-| `repair_category_id` | FK repair_categories, restrict |
-| `description` | varchar(2000) |
-| `area_id` | FK areas, restrict |
+| `repair_category_id` | FK repair_categories, nullable, restrict |
+| `description` | varchar(2000), nullable |
+| `area_id` | FK areas, nullable, restrict |
 | `status` | `draft`, `submitted`, `accepted`, `cancelled`, `expired` |
 | `created_at`, `updated_at` | timestamptz |
 | `submitted_at`, `cancelled_at`, `expired_at` | timestamptz, nullable |
@@ -186,18 +187,37 @@ Active means manually reviewed, not legally verified. The UI must not call it â€
 Constraints:
 
 - `CHECK (num_nonnulls(device_model_id, custom_device_label) = 1)`.
-- Description length and non-empty checks.
-- Unique `(consumer_user_id, client_request_id)` for network-retry idempotency.
+- `custom_device_label`, when present, is non-blank and at most 120 characters.
+- `description`, when present, is non-blank and at most 2,000 characters.
+- `status` is limited to the five documented values.
+- `status = 'submitted'` requires `submitted_at`.
+- `submitted`, `accepted`, and `expired` rows require non-null category, description, and area. Incomplete rows can therefore exist only as drafts or cancelled drafts.
+- Unique `(consumer_user_id, client_request_id)` makes creation retries idempotent, including concurrent retries.
 - No `accepted_quote_id` column; the accepted quote is found through the quote partial unique index, avoiding circular FKs.
-- Drafts expire/clean after 7 days; submitted requests expire after 14 days if unaccepted.
+- Indexes: `(consumer_user_id, created_at)` for owner lists and `(status, submitted_at)` for expiry sweeps.
+- Submitted requests expire after 14 days if unaccepted; expiry is applied lazily by owner reads/transitions. Draft cleanup after 7 days is documented but no scheduled cleanup job exists yet.
 
 ### repair_request_images
 
-- UUID PK, request FK (`ON DELETE CASCADE` for retention cleanup), storage key unique, content type, byte size, width, height, SHA-256, position, created_at.
-- Unique `(request_id, position)`.
-- Application enforces maximum 3 images.
+Created by migration `0004_repair_requests`.
+
+| Column | Type / rule |
+|---|---|
+| `id` | UUID PK |
+| `request_id` | FK repair_requests, `ON DELETE CASCADE` for deliberate retention cleanup |
+| `storage_key` | varchar(255), unique; generated as `{request_uuid}/{random_hex}.jpg` |
+| `content_type` | `image/jpeg` only after server re-encoding |
+| `byte_size` | integer > 0 |
+| `width`, `height` | smallint > 0, bounded to 1600 px on the longest edge |
+| `sha256` | char(64), hash of the stored JPEG |
+| `position` | smallint 1â€“3; unique `(request_id, position)` |
+| `created_at` | timestamptz |
+
+- The application enforces a maximum of three images per request and uploads only while the request is a draft.
 - No original filename is stored or trusted.
-- Binary files live outside PostgreSQL.
+- Binary files live outside PostgreSQL in private local storage; the database stores metadata only.
+- Files are written atomically with mode `0600` under a `0700` directory outside any web root.
+- Stage 4 serves images to the request owner only; shop access is added with Stage 5/6 eligibility policies.
 
 ### quotes
 
@@ -264,8 +284,7 @@ Constraints:
 
 ### repair_request_status_history
 
-- UUID PK, request FK, from_status, to_status, actor_user_id nullable, reason, created_at.
-- Append-only.
+Planned, not yet implemented. Stage 4 stores the current status and transition timestamps on `repair_requests`; append-only history will be added with the quote lifecycle when audit requirements are implemented. Do not claim request status history exists before that migration lands.
 
 ### notifications
 
@@ -297,8 +316,9 @@ Constraints:
 
 ## 6. Retention and anonymization
 
-- Abandoned drafts and images: delete after 7 days.
-- Cancelled/expired request images: delete after 90 days.
+- Abandoned drafts and images: target deletion after 7 days; no scheduled cleanup job exists yet.
+- Cancelled/expired request images: target deletion after 90 days; no scheduled cleanup job exists yet.
+- Overdue submitted requests: lazily transitioned to `expired` after 14 days on owner reads/transitions.
 - Deactivated users: revoke refresh tokens, null password hash, anonymize name/email/phone; retain de-identified request/quote records.
 - Expired refresh tokens: cleanup after the reuse-detection window.
 - Notifications: delete or archive after 90 days.

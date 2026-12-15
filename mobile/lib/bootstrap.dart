@@ -6,6 +6,7 @@ import 'core/di/injection.dart';
 import 'features/auth/presentation/bloc/auth_bloc.dart';
 import 'features/auth/presentation/bloc/auth_event.dart';
 import 'features/catalog/domain/catalog_repository.dart';
+import 'features/requests/domain/request_repository.dart';
 
 /// Initializes configuration, dependencies, and the widget tree.
 Future<void> bootstrap() async {
@@ -21,6 +22,8 @@ Future<void> bootstrap() async {
     RepairQuoteApp(
       authBloc: authBloc,
       catalogRepository: appLocator<CatalogRepository>(),
+      requestRepository: appLocator<RequestRepository>(),
+      photoPicker: appLocator<PhotoPicker>(),
     ),
   );
 }

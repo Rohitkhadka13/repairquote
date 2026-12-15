@@ -9,6 +9,7 @@ import 'package:repairquote/features/auth/presentation/bloc/auth_event.dart';
 import '../support/auth_app_harness.dart';
 import '../support/auth_test_data.dart';
 import '../support/catalog_test_data.dart';
+import '../support/request_test_data.dart';
 
 void main() {
   testWidgets('unauthenticated launch lands on the welcome screen', (
@@ -28,9 +29,14 @@ void main() {
     final repository = FakeAuthRepository();
     final events = AuthSessionEvents();
     final bloc = AuthBloc(repository: repository, sessionEvents: events);
+    final catalog = FakeCatalogRepository();
+    final requests = FakeRequestRepository();
+    final picker = FakePhotoPicker();
     final router = createAppRouter(
       authBloc: bloc,
-      catalogRepository: FakeCatalogRepository(),
+      catalogRepository: catalog,
+      requestRepository: requests,
+      photoPicker: picker,
     );
 
     addTearDown(events.dispose);
@@ -40,7 +46,9 @@ void main() {
     await tester.pumpWidget(
       RepairQuoteApp(
         authBloc: bloc,
-        catalogRepository: FakeCatalogRepository(),
+        catalogRepository: catalog,
+        requestRepository: requests,
+        photoPicker: picker,
         router: router,
       ),
     );
@@ -60,7 +68,14 @@ void main() {
     final events = AuthSessionEvents();
     final bloc = AuthBloc(repository: repository, sessionEvents: events);
     final catalog = FakeCatalogRepository();
-    final router = createAppRouter(authBloc: bloc, catalogRepository: catalog);
+    final requests = FakeRequestRepository();
+    final picker = FakePhotoPicker();
+    final router = createAppRouter(
+      authBloc: bloc,
+      catalogRepository: catalog,
+      requestRepository: requests,
+      photoPicker: picker,
+    );
 
     addTearDown(events.dispose);
     addTearDown(bloc.close);
@@ -70,6 +85,8 @@ void main() {
       RepairQuoteApp(
         authBloc: bloc,
         catalogRepository: catalog,
+        requestRepository: requests,
+        photoPicker: picker,
         router: router,
       ),
     );
@@ -82,14 +99,21 @@ void main() {
     expect(find.text('Welcome back'), findsOneWidget);
   });
 
-  testWidgets('an unauthenticated user cannot open the catalogue route', (
+  testWidgets('an unauthenticated user cannot open request routes', (
     tester,
   ) async {
     final repository = FakeAuthRepository();
     final events = AuthSessionEvents();
     final bloc = AuthBloc(repository: repository, sessionEvents: events);
     final catalog = FakeCatalogRepository();
-    final router = createAppRouter(authBloc: bloc, catalogRepository: catalog);
+    final requests = FakeRequestRepository();
+    final picker = FakePhotoPicker();
+    final router = createAppRouter(
+      authBloc: bloc,
+      catalogRepository: catalog,
+      requestRepository: requests,
+      photoPicker: picker,
+    );
 
     addTearDown(events.dispose);
     addTearDown(bloc.close);
@@ -99,16 +123,18 @@ void main() {
       RepairQuoteApp(
         authBloc: bloc,
         catalogRepository: catalog,
+        requestRepository: requests,
+        photoPicker: picker,
         router: router,
       ),
     );
     bloc.add(const AuthRestoreRequested());
     await tester.pumpAndSettle();
 
-    router.go(RoutePaths.catalog);
+    router.go(RoutePaths.requestNew);
     await tester.pumpAndSettle();
 
     expect(find.text('Welcome back'), findsOneWidget);
-    expect(find.byKey(const ValueKey('catalog-page')), findsNothing);
+    expect(find.text('Which phone needs repair?'), findsNothing);
   });
 }

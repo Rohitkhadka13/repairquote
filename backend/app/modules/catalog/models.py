@@ -184,6 +184,8 @@ class District(Base):
         server_default=text("now()"),
     )
 
+    areas: Mapped[list["Area"]] = relationship(back_populates="district")
+
 
 class Area(Base):
     __tablename__ = "areas"
@@ -225,3 +227,5 @@ class Area(Base):
         onupdate=utc_now,
         server_default=text("now()"),
     )
+
+    district: Mapped[District] = relationship(back_populates="areas")
