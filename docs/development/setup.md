@@ -1,6 +1,6 @@
 # RepairQuote — Local Setup
 
-- **Status:** Stage 4 repair requests and private images implemented locally; Stage 3 Android emulator smoke test completed; Stage 4 on-device smoke test pending
+- **Status:** Stage 4 repair requests and private images implemented locally; Stage 4 Android device smoke test completed
 - **Last updated:** 2026-12-15
 - **Platforms:** macOS or Linux for development; Android app and PostgreSQL-backed API
 

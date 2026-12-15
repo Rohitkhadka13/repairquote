@@ -308,12 +308,19 @@ Stage 4 — repair requests and private images:
   - `flutter analyze`: no issues.
   - `flutter test`: 101 passed.
   - `flutter build apk --debug`: succeeded; produced `mobile/build/app/outputs/flutter-apk/app-debug.apk`.
+- Device smoke test (vivo 1906, Android 11/API 30, physical device over wireless adb):
+  - Built the debug APK with `API_BASE_URL=http://192.168.100.125:8000/api/v1`, installed it, and cleared app data.
+  - Registered a new account through the app; the home screen loaded the profile and live seeded catalogue.
+  - Started a request, selected Samsung Galaxy A15, advanced to step 2 (draft created), selected Screen replacement, entered a description, and picked a synthetic `repairquote-smoke.jpg` from the Android DocumentsUI picker. The upload returned `201`, the authenticated image rendered in the app, and the server stored a `1600×1200` RGB JPEG with no EXIF.
+  - Force-stopped and relaunched the app: the home screen showed the saved draft, and Continue draft resumed at step 3 with the saved device/category/description/photo intact.
+  - Selected Kathmandu → Thamel, reviewed the request, and submitted it. The detail screen showed status Submitted with the 14-day expiry, the authenticated photo, and the privacy notice.
+  - Relaunched the app and confirmed the submitted request appeared on the home snapshot and in My requests.
 
 ### Environment notes and unverified items
 
 - GitHub Actions still has not run remotely. Do not claim CI green until the workflow is pushed and completes.
 - Docker Compose remains unexecuted locally because Docker is unavailable. PostgreSQL behavior was verified on a Homebrew PostgreSQL 16.16 cluster.
-- The Stage 4 debug APK was built but not installed for an on-device smoke test. The photo picker on a real/emulated Android gallery and full request submission through the live API remain to be exercised manually.
+- Stage 4 is now smoke-tested on a physical Android 11 device over wireless debugging, including gallery picking, authenticated image display, draft resume after force-stop, submit, detail, and list. Not yet exercised on-device: offline/slow-network upload retry, upload failure/remove, the 3-photo limit, draft cancellation, 200% text scale, and screen-reader pass.
 - Per-user request/image throttles and per-IP throttles are per process; multi-worker deployment needs proxy-level limits or shared storage.
 - Email verification and password reset remain blocked on a transactional-email provider.
 - Flutter still warns that applying the Kotlin Gradle Plugin will require migration to built-in Kotlin in a future SDK; non-blocking for Stage 4.
