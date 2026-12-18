@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from app.core.clock import utc_now
 from app.core.errors import AppError
 from app.core.problem_details import ProblemFieldError
+from app.modules.businesses.eligibility import is_eligible_for_shop
 from app.modules.catalog.models import Area, DeviceBrand, DeviceModel, RepairCategory
 from app.modules.repair_requests.images import (
     ImageValidationError,
@@ -332,7 +333,7 @@ class RepairRequestService:
     def get_image(self, user: User, request_id: UUID, image_id: UUID) -> RepairRequestImage:
         self._expire_due(user.id, request_id=request_id)
         request = self._load_owned(user.id, request_id)
-        if request is None:
+        if request is None and not is_eligible_for_shop(self._session, user.id, request_id):
             raise _not_found()
         image = self._session.scalar(
             select(RepairRequestImage).where(

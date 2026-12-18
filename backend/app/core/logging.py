@@ -14,6 +14,11 @@ _LOG_EXTRA_FIELDS = (
     "status_code",
     "duration_ms",
     "user_id",
+    "business_id",
+    "previous_status",
+    "new_status",
+    "reason",
+    "is_platform_admin",
 )
 
 

@@ -1,7 +1,7 @@
 # RepairQuote — Database Schema and Data Rules
 
-- **Status:** Stage 4 repair requests and private image metadata implemented
-- **Last updated:** 2026-12-14
+- **Status:** Stages 1–5 implemented locally; business onboarding, membership, locations, service areas, and categories included
+- **Last updated:** 2026-12-18
 - **Database:** PostgreSQL 16+
 - **Migration tool:** Alembic
 
@@ -128,43 +128,49 @@ Categories are used both by repair requests and by shop category opt-ins. The im
 
 ### businesses
 
+Created by migration `0005_businesses`.
+
 | Column | Type / rule |
 |---|---|
-| `id` | UUID PK |
-| `name` | varchar(120) |
-| `description` | varchar(1000), optional |
-| `phone` | varchar(20) |
-| `status` | `pending`, `active`, `suspended`, `closed` |
+| `id` | UUID PK, `gen_random_uuid()` |
+| `name` | varchar(120), non-blank after trimming |
+| `description` | varchar(1000), nullable; non-blank and ≤ 1,000 characters when present |
+| `phone` | varchar(20), non-blank; E.164 normalized by the service |
+| `status` | `pending` (default), `active`, `suspended`, `closed` |
 | `created_by_user_id` | FK users, restrict |
 | `approved_by_user_id` | FK users, nullable, restrict |
 | `approved_at` | timestamptz, nullable |
 | `created_at`, `updated_at` | timestamptz |
+| index | `ix_businesses_status` on `status` |
 
-Active means manually reviewed, not legally verified. The UI must not call it “verified.”
+Constraints: `status` is limited to the four values; `status = 'active'` requires non-null `approved_at` and `approved_by_user_id`. New businesses start `pending`. Only the operator CLI changes status; HTTP requests never accept status or approval fields. Active means manually reviewed, not legally verified. The UI must not call it “verified.”
 
 ### business_members
 
-- UUID PK, business FK, user FK, role `owner` or `staff`, status `active` or `inactive`.
+- UUID PK; `business_id` FK businesses `ON DELETE CASCADE`; `user_id` FK users `ON DELETE RESTRICT`; `role` is `owner` or `staff` (default `owner`); `status` is `active` or `inactive` (default `active`); `created_at`, `updated_at`.
 - Unique `(business_id, user_id)`.
-- Partial unique index: one active owner per business:
-  `UNIQUE (business_id) WHERE role = 'owner' AND status = 'active'`.
-- MVP API supports one active owned business per user. Schema can support staff later; no invitation flow in the MVP.
+- Partial unique index `ux_business_members_active_owner_business` on `(business_id) WHERE role = 'owner' AND status = 'active'`: one active owner per business.
+- Partial unique index `ux_business_members_active_owner_user` on `(user_id) WHERE role = 'owner' AND status = 'active'`: one actively owned business per user in the MVP.
+- `BusinessService.create` also rejects a second creation with `409` before relying on the index.
+- Schema can support staff later; there is no staff invitation or staff API in the MVP.
 
 ### business_locations
 
-- UUID PK, business FK, area FK, address line, landmark, primary flag.
-- MVP permits one primary location per business:
-  partial unique `(business_id) WHERE is_primary = true`.
+- UUID PK; `business_id` FK businesses `ON DELETE CASCADE`; `area_id` FK areas `ON DELETE RESTRICT`; optional `address_line` varchar(200) and `landmark` varchar(120); `is_primary` boolean default true; timestamps.
+- `address_line` and `landmark` must be non-blank within their length bounds when present.
+- Partial unique index `ux_business_locations_primary` on `(business_id) WHERE is_primary = true`: one primary location per business.
+- MVP onboarding creates one primary location; there is no multi-location API, GPS, or precise customer address.
 
 ### business_service_areas
 
-- `(business_id, area_id)` composite PK.
-- Determinines which request areas the shop can see and quote.
+- `(business_id, area_id)` composite PK; `business_id` FK businesses `ON DELETE CASCADE`; `area_id` FK areas `ON DELETE RESTRICT`; `created_at`.
+- Determines which request areas the shop can see and quote. The primary location's area is automatically included at creation and must remain included when service areas are replaced.
+- Only active areas in active districts are accepted by the API.
 
 ### business_repair_categories
 
-- `(business_id, repair_category_id)` composite PK.
-- Determines which repair categories the shop can see and quote.
+- `(business_id, repair_category_id)` composite PK; `business_id` FK businesses `ON DELETE CASCADE`; `repair_category_id` FK repair_categories `ON DELETE RESTRICT`; `created_at`.
+- Determines which repair categories the shop can see and quote. Only active repair categories are accepted by the API.
 
 ### repair_requests
 
@@ -217,7 +223,7 @@ Created by migration `0004_repair_requests`.
 - No original filename is stored or trusted.
 - Binary files live outside PostgreSQL in private local storage; the database stores metadata only.
 - Files are written atomically with mode `0600` under a `0700` directory outside any web root.
-- Stage 4 serves images to the request owner only; shop access is added with Stage 5/6 eligibility policies.
+- The request owner can always read the request's images. Since Stage 5, an active business can read images for an eligible open, unexpired submitted request matching its service areas and repair categories, excluding requests created by any member of the business; ineligible or non-active callers receive `404`. Accepted-shop access is planned for Stage 6.
 
 ### quotes
 
@@ -284,7 +290,7 @@ Constraints:
 
 ### repair_request_status_history
 
-Planned, not yet implemented. Stage 4 stores the current status and transition timestamps on `repair_requests`; append-only history will be added with the quote lifecycle when audit requirements are implemented. Do not claim request status history exists before that migration lands.
+Planned, not yet implemented. The current schema stores status and transition timestamps on `repair_requests`; append-only history will be added with the quote lifecycle when audit requirements are implemented. Do not claim request status history exists before that migration lands.
 
 ### notifications
 
@@ -296,10 +302,11 @@ Planned, not yet implemented. Stage 4 stores the current status and transition t
 
 - Repair requests belong to the consumer who created them.
 - Quotes belong to the business that submitted them, but visibility is governed by request ownership and business eligibility.
-- Shop members see only their own business records.
+- Shop members see only their own business records. An active business can read only eligible open requests and images: matching service area and repair category, submitted and unexpired, excluding requests created by any member of that business. Its API views omit customer identity, contact details, and exact address.
+- Business status (`pending`, `active`, `suspended`, `closed`) is changed only by the operator CLI; no table stores an HTTP-editable status. Approval sets `approved_at` and `approved_by_user_id`; closure is terminal.
 - Operators have no routine need to view photos or customer contact data; any support access must be logged and justified.
 - Non-selected shops lose access when a request closes.
-- Customer contact is returned to a shop only when the quote is accepted and `share_phone = true` with consent recorded.
+- Customer contact is returned to a shop only when the quote is accepted and `share_phone = true` with consent recorded (Stage 6).
 
 ## 5. Cascades and deletion
 
@@ -311,6 +318,7 @@ Planned, not yet implemented. Stage 4 stores the current status and transition t
 | requests → images | Cascade only for deliberate retention cleanup |
 | requests → quotes/history | Restrict |
 | quotes → history | Restrict/Cascade only for controlled cleanup; no normal hard delete |
+| businesses → members/locations/service areas/categories | Cascade for join rows and child records; no deletion API in MVP |
 | businesses → quotes/requests | Restrict; close business instead of deleting |
 | catalogue → requests | Restrict; deactivate instead |
 

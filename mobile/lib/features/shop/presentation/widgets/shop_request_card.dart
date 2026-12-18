@@ -1,0 +1,127 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../app/theme/app_spacing.dart';
+import '../../../../l10n/generated/app_localizations.dart';
+import '../../../requests/presentation/request_formatters.dart';
+import '../../domain/shop_models.dart';
+
+/// Privacy-safe request summary for the active shop inbox.
+///
+/// Customer identity and exact address are not part of [ShopRequest].
+class ShopRequestCard extends StatelessWidget {
+  const ShopRequestCard({
+    super.key,
+    required this.request,
+    required this.onTap,
+  });
+
+  final ShopRequest request;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
+    final device = request.deviceLabel.isEmpty
+        ? l10n.shopRequestCardFallbackDevice
+        : request.deviceLabel;
+    final submittedAt = request.submittedAt;
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (submittedAt != null) ...[
+                Text(
+                  l10n.shopRequestCardSubmitted(
+                    date: formatRequestDateTime(submittedAt),
+                  ),
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+              ],
+              Text(
+                device,
+                style: textTheme.titleLarge,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _CardLine(
+                icon: Icons.build_outlined,
+                value: request.problemLabel.isEmpty
+                    ? l10n.requestsNoProblem
+                    : request.problemLabel,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              _CardLine(
+                icon: Icons.place_outlined,
+                value: request.areaLabel.isEmpty
+                    ? l10n.requestsNoArea
+                    : request.areaLabel,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  Icon(
+                    Icons.photo_library_outlined,
+                    size: 16,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Text(
+                    l10n.shopRequestDetailPhotoCount(count: request.imageCount),
+                    style: textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const Spacer(),
+                  Icon(
+                    Icons.chevron_right,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CardLine extends StatelessWidget {
+  const _CardLine({required this.icon, required this.value});
+
+  final IconData icon;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 16, color: colorScheme.onSurfaceVariant),
+        const SizedBox(width: AppSpacing.xs),
+        Expanded(
+          child: Text(
+            value,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+        ),
+      ],
+    );
+  }
+}

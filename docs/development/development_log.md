@@ -1,8 +1,8 @@
 # Development Log
 
-- **Last updated:** 2026-12-15
-- **Current stage:** Stage 4 — repair requests and private images implemented locally; Stage 5 next
-- **Application code:** Flutter auth, catalogue, and request flows plus FastAPI auth/users/catalogue/request APIs exist
+- **Last updated:** 2026-12-18
+- **Current stage:** Stage 5 — shop onboarding, approval state, service areas/categories, and eligible-request inbox implemented locally; Stage 6 next
+- **Application code:** Flutter auth, catalogue, request, and shop flows plus FastAPI auth/users/catalogue/request/business/shop APIs and operator CLIs exist
 
 ## 2026-12-10 — Stage 0
 
@@ -343,6 +343,74 @@ Stage 5 — shop onboarding and inbox:
 3. Implement shop eligibility (active business, matching area/category, open request, own-member exclusion) and scoped inbox/detail endpoints.
 4. Add Flutter onboarding, pending state, dashboard, inbox, and request detail.
 5. Add authorization tests for pending, suspended, ineligible, and own-member cases.
+
+## 2026-12-18 — Stage 5
+
+### Completed
+
+- Backend schema and migration:
+  - Added migration `0005_businesses` with `businesses`, `business_members`, `business_locations`, `business_service_areas`, and `business_repair_categories`; applied it to the development and test databases.
+  - Status lifecycle is `pending → active → suspended ⇄ active` and any non-closed state can move to terminal `closed`. Only the server CLI changes status; HTTP schemas forbid status, approval, owner, and admin fields.
+  - Partial unique indexes allow one active owner per business and one actively owned business per user in the MVP. Staff role support exists in the schema only; no invitation or staff API was added.
+  - Location and service-area checks enforce non-blank bounded fields; the primary location's area is automatically included in and must remain in the shop's service areas.
+- Backend API and operator tooling:
+  - Added `POST /businesses` (creates a `pending` business, active owner membership, and primary location; a second active owned business returns `409`) and updated `GET /auth/me` to return an owned-shop summary (`{id,name,status}`) or `null`.
+  - Added owner-scoped `/shop/business` (GET/PATCH), `/shop/business/categories` (PUT), and `/shop/business/service-areas` (PUT). Profile reads work in any status; edits are allowed while `pending`, `active`, or `suspended`, and return `409` after closure. Callers without an actively owned business receive `404`.
+  - Added operator CLI `app.cli.manage_business` with `list`, `approve`, `suspend`, `close`, `promote-admin`, and `demote-admin`. Status commands require `--operator-email` for an active platform-admin operator; `suspend` and `close` require `--reason`; closure is terminal. Status and admin changes emit structured, allowlisted logs without customer data.
+  - Added `/shop/repair-requests` and `/shop/repair-requests/{id}` for active businesses. Eligibility requires an `active` business, matching service area and repair category, a `submitted` unexpired request, and no membership (any role/status) of the request creator in the business. Overdue submissions are lazily transitioned to `expired`. Non-active or absent businesses receive `403` on inbox endpoints; ineligible or missing objects return `404`.
+  - Shop request views intentionally omit customer identity, contact details, exact address, and quote data. Eligible active shops can also fetch images for eligible open submitted requests through the existing authenticated image endpoint; pending, suspended, closed, ineligible, own-member, and unrelated callers receive `404`, while the request owner retains access. Accepted-shop image access remains deferred to Stage 6.
+- Flutter:
+  - Added Stage 5 shop domain models, typed failures, repository contract, Freezed/json DTOs, Dio API client, failure mapper, and app-level `ShopCubit` cleared on sign-out.
+  - Added protected routes `/shop`, `/shop/edit`, `/shop/inbox`, and `/shop/requests/:id`, plus a generic home “Own a repair shop?” card that routes to `/shop` without relying on `/auth/me`.
+  - Built onboarding/edit flow in `BusinessFormView` with `ShopFormCubit` loading categories, districts, and all district areas; the primary area is auto-included and cannot be deselected; saving performs profile PATCH, then category PUT, then service-area PUT.
+  - Built status-aware shop dashboard and edit locks: `pending`, `active`, and `suspended` shops can edit their profile; `closed` shops cannot edit or open the inbox. Non-active shops show a locally locked inbox without calling the API.
+  - Built privacy-safe eligible-request inbox and request detail with loading/empty/error/forbidden/missing states, privacy notes, a no-quotes-yet note, and authenticated private image loading via a reusable `AuthenticatedPrivateImage` widget.
+  - Added localization keys for the Stage 5 shop surfaces and regenerated Freezed/json files.
+- Tests and documentation:
+  - Added backend integration coverage in `tests/integration/test_businesses.py` and helpers for pending creation and validation, owner-scoped profile/category/area edits and closure locks, CLI approval/suspension/closure and admin gating, active-only inbox `403`, eligibility by area/category/status/expiry and own-member exclusion, privacy-safe responses, and `404` image scoping.
+  - Added Flutter unit tests for shop API parsing, failure mapping, and `ShopCubit`; added widget flows for onboarding, catalogue retry, active inbox/photos, pending/suspended/closed restrictions, empty/forbidden/missing states, request-detail photo loading, and clearing/refetching shop state across sign-out/sign-in.
+  - Updated API contracts, database schema, security design, roadmap, setup CLI instructions, test strategy, and README for Stage 5.
+
+### Verification executed
+
+- Backend:
+  - `uv run ruff format --check .`, `uv run ruff check .`, `uv run mypy app tests`: clean.
+  - `uv run pytest`: `117 passed` against PostgreSQL 16.16.
+  - `uv run alembic check`: no model drift at `0005_businesses`.
+- Mobile:
+  - `dart format --output=none --set-exit-if-changed lib test`: clean.
+  - `flutter analyze`: no issues.
+  - `flutter test`: `154 passed`.
+  - `flutter build apk --debug`: succeeded; produced `mobile/build/app/outputs/flutter-apk/app-debug.apk`.
+
+### Environment notes and unverified items
+
+- GitHub Actions has still not run on a remote repository. Do not claim CI green until the workflow is pushed and completes.
+- Docker Compose remains unexecuted locally because Docker is unavailable. PostgreSQL behavior was verified on a Homebrew PostgreSQL 16.16 cluster.
+- Stage 5 has **not** been smoke-tested on a physical device. The local `uvicorn` process on `0.0.0.0:8000` predates Stage 5 and must be restarted before manual/device verification; use the `manage_business` CLI with an active platform-admin operator to promote and approve a shop.
+- Draft cleanup (7 days) and terminal image cleanup (90 days) remain documented but unscheduled; append-only request/quote history is still deferred.
+- Email verification and password reset remain blocked on a transactional-email provider.
+- Per-IP and per-user throttles remain per-process; multi-worker deployment needs proxy-level limits or shared storage.
+- 200% text scale, screen-reader pass, and the remaining Stage 4 manual QA items are still pending.
+
+### Decisions
+
+- One actively owned business per user in the MVP, while the schema supports staff memberships for later stages without adding staff APIs now.
+- Business status and platform-admin flags are controlled only by server CLI; HTTP clients never change them. `approve`/`suspend`/`close` require an active platform-admin operator and emit structured logs.
+- Shop inbox endpoints distinguish function-level capability (`403` for non-active/no-business callers) from object-level access (`404` for ineligible requests/images) so ineligible callers cannot confirm request existence.
+- Eligible active shops see area, device, repair category, description, timestamps, and authenticated photos only; customer identity/contact/exact address are omitted from schemas and screens.
+- Stage 5 ends at privacy-safe request visibility. Quote submission, comparison, acceptance, and accepted-shop image access are deferred to Stage 6.
+- Mobile shop state is app-level and cleared on sign-out, loaded lazily on `/shop` routes; `fetchBusiness()` maps expected `404` to `null`.
+
+### Next
+
+Stage 6 — quotes and comparison:
+
+1. Add quote, quote-revision, and acceptance tables with a new migration.
+2. Implement quote submission/revision/withdrawal, comparison visibility, acceptance with single-accepted-quote concurrency, and accepted-shop contact sharing with consent.
+3. Add accepted-shop access to request images, shop quote history, customer notifications, and append-only quote/request history/audit rules.
+4. Add Flutter quote submission, customer comparison/sorting, acceptance confirmation, revision approval/decline, and contact-sharing consent screens.
+5. Add authorization, concurrency, expiry, and notification tests; then restart the local API and smoke-test Stages 5–6 on a device.
 
 ## Log rules
 

@@ -2,7 +2,7 @@
 
 RepairQuote helps smartphone owners in Nepal request indicative repair estimates from local repair shops before visiting them.
 
-> **Status: Stage 4 — repair requests and private images.** Accounts, sessions, the seeded Nepal device/repair/area catalogue, repair requests with server-backed draft resume, private photo upload, and owner-only request views are implemented locally. Shop onboarding and the shop inbox arrive in Stage 5.
+> **Status: Stage 5 — shop onboarding and eligible-request inbox.** Accounts, sessions, the seeded Nepal device/repair/area catalogue, repair requests with server-backed draft resume and private photos, pending shop onboarding, CLI-only operator approval/suspension, owner-scoped profile/categories/service areas, and a privacy-safe inbox for active shops are implemented locally. Quote submission and comparison arrive in Stage 6.
 
 ## Product promise
 
@@ -124,4 +124,4 @@ repairquote/
 
 ## Development stages
 
-Stages 1–4 are implemented locally. Stage 4 adds repair requests and private image upload; Stage 5 adds shop onboarding and the inbox. See the [roadmap](docs/development/roadmap.md) and [development log](docs/development/development_log.md).
+Stages 1–5 are implemented locally. Stage 4 adds repair requests and private image upload; Stage 5 adds pending shop onboarding, CLI-only approval/suspension/closure, owner-scoped profile/category/service-area editing, and the eligible-request inbox with privacy-safe request views and eligible-shop photo access. Quoting and comparison arrive in Stage 6. See the [roadmap](docs/development/roadmap.md) and [development log](docs/development/development_log.md).

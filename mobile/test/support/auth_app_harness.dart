@@ -8,6 +8,7 @@ import 'package:repairquote/features/auth/presentation/bloc/auth_event.dart';
 import 'auth_test_data.dart';
 import 'catalog_test_data.dart';
 import 'request_test_data.dart';
+import 'shop_test_data.dart';
 
 typedef AuthAppHarness = ({
   AuthBloc bloc,
@@ -15,6 +16,7 @@ typedef AuthAppHarness = ({
   AuthSessionEvents events,
   FakeCatalogRepository catalog,
   FakeRequestRepository requests,
+  FakeShopRepository shop,
   FakePhotoPicker photoPicker,
 });
 
@@ -23,6 +25,7 @@ Future<AuthAppHarness> pumpAuthApp(
   AuthSession? session,
   FakeCatalogRepository? catalog,
   FakeRequestRepository? requests,
+  FakeShopRepository? shop,
   FakePhotoPicker? photoPicker,
 }) async {
   final repository = FakeAuthRepository()..session = session;
@@ -30,6 +33,7 @@ Future<AuthAppHarness> pumpAuthApp(
   final bloc = AuthBloc(repository: repository, sessionEvents: events);
   final catalogRepository = catalog ?? FakeCatalogRepository();
   final requestRepository = requests ?? FakeRequestRepository();
+  final shopRepository = shop ?? FakeShopRepository();
   final picker = photoPicker ?? FakePhotoPicker();
 
   addTearDown(events.dispose);
@@ -40,6 +44,7 @@ Future<AuthAppHarness> pumpAuthApp(
       authBloc: bloc,
       catalogRepository: catalogRepository,
       requestRepository: requestRepository,
+      shopRepository: shopRepository,
       photoPicker: picker,
     ),
   );
@@ -52,6 +57,7 @@ Future<AuthAppHarness> pumpAuthApp(
     events: events,
     catalog: catalogRepository,
     requests: requestRepository,
+    shop: shopRepository,
     photoPicker: picker,
   );
 }

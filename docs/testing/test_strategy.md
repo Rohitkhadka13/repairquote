@@ -1,7 +1,7 @@
 # RepairQuote — Test Strategy
 
-- **Status:** Stage 4 authentication, catalogue, and repair-request/image suites implemented; later-stage feature suites pending
-- **Last updated:** 2026-12-15
+- **Status:** Stages 1–5 suites implemented locally (auth, catalogue, repair requests/images, shop onboarding/inbox); Stage 6+ suites pending
+- **Last updated:** 2026-12-18
 - **Applies to:** FastAPI backend, Flutter Android app, database, security flows
 
 ## 1. Principles
@@ -236,7 +236,7 @@ Additional:
 
 ## 9. Status
 
-Stages 1–4 are implemented and executed locally against PostgreSQL 16.16 and Flutter 3.50.3. Counts below are cumulative test-suite sizes, not a coverage claim.
+Stages 1–5 are implemented and executed locally against PostgreSQL 16.16 and Flutter 3.50.3. Counts below are cumulative test-suite sizes, not a coverage claim.
 
 | Stage | Backend (`pytest`) | Mobile (`flutter test`) | Focus added |
 |---|---|---|---|
@@ -244,5 +244,6 @@ Stages 1–4 are implemented and executed locally against PostgreSQL 16.16 and F
 | 2 — Authentication | 68 | 50 | Password hashing, JWT claims/expiry, refresh rotation/reuse/family revocation, suspension, lockout, throttling, profile updates, password change, auth routing guards |
 | 3 — Public catalogue | 88 | 77 | Catalogue filtering/sorting/pagination, inactive rows, literal-wildcard search, importer idempotency and deactivation, catalogue cubit races, unlisted-device fallback, selection flow |
 | 4 — Requests and images | 110 | 101 | Partial drafts, client-UUID idempotency, submit/cancel transitions, lazy 14-day expiry, owner-only 404 scoping, image validation/re-encode/metadata stripping, upload limits/throttles, wizard, draft resume, photo upload/retry, request list/detail |
+| 5 — Shop onboarding and inbox | 117 | 154 | Pending business creation with active owner, one owned business per user, profile/categories/service-area replacement and edit locks after closure, HTTP status immutability and no admin endpoints, CLI approval/suspension/closure/admin changes with structured logs, 403 non-active inbox, eligibility by area/category/status/expiry and own-member exclusion, privacy-safe shop detail and images retaining 404 for ineligible callers, `/auth/me` shop summary |
 
-Backend checks (`ruff format --check`, `ruff check`, `mypy app tests`, `pytest`, `alembic check`) and mobile checks (`dart format`, `flutter analyze`, `flutter test`, debug APK build) pass locally; the same commands are wired into CI, which has not yet run on a remote repository. The Stage 4 debug APK was smoke-tested on a physical vivo 1906 (Android 11) over wireless adb against the local API: registration, live catalogue selection, draft creation, gallery photo upload and authenticated image display, draft resume after force-stop, submit, detail, and the request list all worked. Remaining manual QA items include offline/slow-network upload retry, upload failure/remove, the 3-photo limit, draft cancellation, 200% text scale, and a screen-reader pass, alongside the later-stage flows above.
+Backend checks (`ruff format --check`, `ruff check`, `mypy app tests`, `pytest` — 117 passed, `alembic check` — no drift) and mobile checks (`dart format`, `flutter analyze`, `flutter test` — 154 passed, debug APK build) pass locally; the same commands are wired into CI, which has not yet run on a remote repository. Docker Compose database startup remains unverified locally (Docker is unavailable on the development machine). The Stage 4 debug APK was smoke-tested on a physical vivo 1906 (Android 11) over wireless adb against the local API: registration, live catalogue selection, draft creation, gallery photo upload and authenticated image display, draft resume after force-stop, submit, detail, and the request list all worked. Stage 5 adds shop onboarding, status dashboards, profile/category/service-area editing, the locally locked non-active inbox, privacy-safe inbox/detail screens, and authenticated shop photo viewing; it builds as a debug APK and is covered by backend integration and Flutter unit/widget suites, but has not yet been smoke-tested on a physical device. Before a Stage 5 device smoke test, restart the local uvicorn process (the running `0.0.0.0:8000` server predates Stage 5), and use the `manage_business` CLI with an active platform-admin operator to approve a shop. Remaining manual QA items include the Stage 5 physical-device smoke test, offline/slow-network upload retry, upload failure/remove, the 3-photo limit, draft cancellation, 200% text scale, and a screen-reader pass, alongside the later-stage flows above.

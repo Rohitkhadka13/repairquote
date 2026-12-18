@@ -1,7 +1,7 @@
 # RepairQuote — Security Design and Threat Model
 
-- **Status:** Stage 4 repair requests and private images implemented
-- **Last updated:** 2026-12-14
+- **Status:** Stages 1–5 implemented locally; shop onboarding, operator approval, and the eligible-request inbox included
+- **Last updated:** 2026-12-18
 - **Scope:** MVP Android app, FastAPI API, PostgreSQL, private image storage, operator CLI
 
 ## 1. Security goals
@@ -59,7 +59,9 @@
 - Roles are database-derived: active user, active business membership, active business, platform admin.
 - A user may be both consumer and shop owner.
 - Shops can access only eligible requests and their own quotes.
-- A business cannot quote a request created by its own member.
+- A business cannot quote a request created by its own member, and own-member requests are excluded from its inbox and image access.
+- Shop inbox and image visibility requires an `active` business with a matching service area and repair category on a `submitted`, unexpired request. `pending`, `suspended`, and `closed` businesses cannot use the inbox; ineligible objects return `404`.
+- Business status and operator approval are server/CLI-controlled. HTTP schemas forbid status, approval, owner, and admin fields; only the operator CLI can approve, suspend, close, or change admin status.
 - Only the request owner can accept/decline and approve revisions.
 - Only the owning shop can withdraw/revise.
 - Customer contact is hidden until acceptance with explicit consent.
@@ -84,7 +86,7 @@
 | Approve revision | Yes | No | No | No |
 | Change business status | No | No | No | CLI only |
 
-**Stage 4 note:** repair requests and their images are currently accessible only to the consumer owner. The eligible-shop and accepted-shop image columns above are the target policy for Stages 5–6 and must not be implemented by widening the Stage 4 owner-only query without eligibility tests.
+**Stage 5 note:** request images are accessible to the consumer owner and, since Stage 5, to an eligible active business for an open, unexpired submitted request matching its service areas and repair categories (own-member requests excluded). Pending, suspended, closed, ineligible, and unrelated callers receive `404`. The accepted-shop image column above is the target policy for Stage 6 and is not implemented yet. Inbox endpoints return `403` for a user with no owned business or a non-active business; object-level ineligibility returns `404` and never confirms that a request exists.
 
 ## 5. API security
 
@@ -145,8 +147,8 @@ Per-IP and per-user request limits are per-process in the MVP; production also a
 
 - Structured logs with request ID, method, path, status, duration, actor UUID where authenticated.
 - Do not log passwords, tokens, Authorization headers, request bodies, query search text, email, phone, image data, or storage paths.
-- Append-only quote/request status histories are the target business audit trail. Stage 4 stores current status plus transition timestamps on `repair_requests`; append-only history tables are still pending.
-- Operator approvals, suspensions, catalogue changes, and admin promotion are logged.
+- Append-only quote/request status histories are the target business audit trail. Repair requests currently store current status plus transition timestamps; append-only history tables are still pending.
+- Operator approvals, suspensions, closures, catalogue changes, and admin promotion/demotion are logged. Business status events include `business_id`, operator `user_id`, `previous_status`, `new_status`, and optional `reason`; never customer data. Logs use an explicit extra-field allowlist.
 - Security events: repeated login failures, repeated 403/404 on protected objects, upload rejection spikes, refresh-token reuse.
 - No external APM in the MVP; optional free error tracking must be scrubbed and consented.
 
@@ -183,7 +185,7 @@ Per-IP and per-user request limits are per-process in the MVP; production also a
 6. Re-encode as JPEG quality 82 with metadata stripped (EXIF/GPS/XMP/ICC); bound the longest edge to 1600 px and flatten alpha onto white.
 7. Random server-generated storage keys `{request_uuid}/{uuid4_hex}.jpg`; private storage outside the web root, directories `0700`, files written atomically with mode `0600`.
 8. Serve only through the authenticated owner-scoped endpoint as `image/jpeg`, with global `nosniff`, `Cache-Control: private, no-store`, and inline disposition.
-9. Stage 4 permits owner access only; eligible-shop/accepted-shop/admin access is deferred to later stages and must retain the same 404 behaviour for unauthorized callers.
+9. Since Stage 5, images are readable by the request owner or by an eligible active business whose service areas and repair categories match an open, unexpired submitted request, excluding requests created by any member of that business. Pending/suspended/closed shops, ineligible requests, missing files, and all other callers receive `404`. Accepted-shop access remains a Stage 6 policy; admin/support access has no routine API path and must be logged if added.
 10. Delete drafts/orphans after 7 days; terminal request images after 90 days. These cleanup jobs are specified but not yet scheduled; overdue submitted requests expire lazily after 14 days.
 11. No antivirus in MVP; document residual risk.
 12. No OCR/AI; warn users about visible personal information. The mobile picker compresses before upload and the server re-encodes again.
@@ -193,8 +195,8 @@ Per-IP and per-user request limits are per-process in the MVP; production also a
 - Collect the minimum: account identity, optional phone, device/category/description, area, photos, quotes.
 - No IMEI, serial number, national ID, exact address, or payment data.
 - Area-level locality only; exact meeting details are exchanged directly between customer and selected shop.
-- Customer contact is hidden until acceptance and consent.
-- Photos are private to the request owner in Stage 4. Before eligible-shop sharing is enabled, the UI must explain that sharing and tests must prove ineligible shops still receive `404`.
+- Customer identity and contact details are hidden from shops until acceptance and explicit consent (Stage 6); eligible shops see only the area, device, repair category, description, and photos.
+- Since Stage 5, eligible active shops can view photos on open requests matching their service areas and repair categories. The mobile shop inbox and detail screens display a privacy note explaining that customer identity, phone, email, and exact address are hidden; shop schemas omit those fields entirely. Tests prove ineligible, own-member, pending, suspended, and closed shop images return `404`, and that customer identity is absent from shop responses.
 - Account deletion triggers anonymization and session revocation while retaining de-identified operational records.
 - Nepal’s data-protection framework is evolving; obtain local legal review before public launch.
 - Publish privacy policy, terms, estimate disclaimer, and shop terms before the pilot expands beyond invited users.

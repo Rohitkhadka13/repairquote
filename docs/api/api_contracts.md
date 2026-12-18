@@ -1,7 +1,7 @@
 # RepairQuote — API Contracts and Conventions
 
-- **Status:** Stage 4 repair requests and private images implemented
-- **Last updated:** 2026-12-14
+- **Status:** Stages 1–5 implemented locally; business onboarding, approval, and the eligible-request shop inbox are included; Stage 6 next
+- **Last updated:** 2026-12-18
 - **Base path:** `/api/v1`
 - **Source of truth at implementation:** generated OpenAPI schema from FastAPI
 - **Transport:** HTTPS only in deployment; JSON except image upload/download
@@ -54,8 +54,8 @@ Use `application/problem+json` (RFC 9457):
 |---|---|
 | 400 | Malformed request that is not a validation error |
 | 401 | Missing/invalid/expired authentication |
-| 403 | Authenticated but lacking the required function-level capability (for example, consumer calling a shop-only endpoint) |
-| 404 | Object absent or not accessible to this actor |
+| 403 | Authenticated but lacking the required function-level capability (for example, consumer calling a shop-only endpoint, or a pending/suspended/closed shop calling the inbox) |
+| 404 | Object absent or not accessible to this actor (for example, an ineligible request or image for a shop) |
 | 409 | State conflict, duplicate transition, expiry, already accepted |
 | 413 | Body/file too large |
 | 415 | Unsupported media type |
@@ -99,6 +99,17 @@ Use `application/problem+json` (RFC 9457):
 ```
 
 The refresh token appears only in auth responses, never in user/profile responses or logs.
+
+**Current user (`GET /auth/me`):**
+
+```json
+{
+  "user": { "id": "…", "full_name": "…", "email": "…", "phone": null, "status": "active", "email_verified_at": null, "created_at": "…" },
+  "shop": { "id": "…", "name": "Himalayan Phone Care", "status": "pending" }
+}
+```
+
+`shop` is the summary of the user's actively owned business, regardless of business status, or `null` when the user has no active owner membership. It never exposes another user's data or business contact details.
 
 ### Catalogue
 
@@ -146,13 +157,80 @@ Rules:
 | Method | Path | Access | Purpose |
 |---|---|---|---|
 | POST | `/businesses` | Authenticated | Create pending business + owner membership + primary location |
-| GET | `/businesses/{id}` | Authenticated with quote relationship | Business profile for a customer who has a quote from it |
+| GET | `/businesses/{id}` | Authenticated with quote relationship | Planned for Stage 6: business profile for a customer who has a quote from it |
 | GET | `/shop/business` | Shop owner | Own business, status, location, categories, service areas |
 | PATCH | `/shop/business` | Shop owner | Update profile/location; status is immutable |
 | PUT | `/shop/business/categories` | Shop owner | Replace opted-in repair categories |
 | PUT | `/shop/business/service-areas` | Shop owner | Replace served areas |
 
-A newly created business is `pending`; inbox and quote endpoints remain inaccessible until active.
+**Create business body:**
+
+```json
+{
+  "name": "Himalayan Phone Care",
+  "description": "Screen and battery repairs in Baneshwor.",
+  "phone": "9812345678",
+  "area_id": "…",
+  "address_line": "Near Baneshwor Chowk",
+  "landmark": "Opposite the bank",
+  "service_area_ids": ["…", "…"],
+  "repair_category_ids": ["…", "…"]
+}
+```
+
+- `name`, `phone`, and `area_id` are required. `service_area_ids` and `repair_category_ids` default to empty lists.
+- A business belongs to the caller through an active `owner` membership. Creating a second business for the same active owner returns `409`.
+- Duplicate IDs in `service_area_ids` and `repair_category_ids` are ignored. The primary `area_id` is automatically included in `service_areas` even if omitted from `service_area_ids`.
+- `phone` is normalized to E.164 (Nepal mobile numbers use `+977` by default). Areas must be active and belong to an active district; categories must be active. Invalid or inactive selections return `422` field errors.
+- New businesses always start `pending`, with `approved_at: null`; client-supplied status, owner, or approval fields are rejected by `extra="forbid"`.
+
+**Business response:**
+
+```json
+{
+  "id": "…",
+  "name": "Himalayan Phone Care",
+  "description": "Screen and battery repairs in Baneshwor.",
+  "phone": "+9779812345678",
+  "status": "pending",
+  "location": {
+    "id": "…",
+    "area": { "id": "…", "district_id": "…", "district_name": "Kathmandu", "name": "Thamel" },
+    "address_line": "Near Baneshwor Chowk",
+    "landmark": "Opposite the bank",
+    "is_primary": true
+  },
+  "service_areas": [
+    { "id": "…", "district_id": "…", "district_name": "Kathmandu", "name": "Thamel" }
+  ],
+  "repair_categories": [
+    { "id": "…", "name": "Screen replacement", "slug": "screen-replacement" }
+  ],
+  "created_at": "2026-02-01T09:00:00Z",
+  "updated_at": "2026-02-01T09:00:00Z",
+  "approved_at": null
+}
+```
+
+- `description`, `address_line`, and `landmark` are trimmed, non-blank when present, and bounded (1,000 / 200 / 120 characters).
+- `PATCH /shop/business` accepts any non-empty subset of `name`, `description`, `phone`, `area_id`, `address_line`, and `landmark`. Omitted fields are unchanged; explicitly sending `null` clears `description`, `address_line`, or `landmark`. `name`, `phone`, and `area_id` cannot be null. Changing `area_id` moves the primary location and adds the new area to `service_areas` without removing previous service areas.
+- `PUT /shop/business/categories` accepts `{ "repair_category_ids": [...] }` and replaces the list. `PUT /shop/business/service-areas` accepts `{ "service_area_ids": [...] }` and replaces the list; it must include the primary location's area or returns `422` with field `service_area_ids`.
+- Profile, categories, and service areas are editable while the business is `pending`, `active`, or `suspended`. A `closed` business returns `409`. All four shop-profile endpoints return `404` when the caller has no actively owned business; only the active owner membership grants access.
+- Business status is one of `pending`, `active`, `suspended`, or `closed`. Status is never accepted over HTTP. Operators use the server CLI only:
+  `uv run python -m app.cli.manage_business list|approve|suspend|close|promote-admin|demote-admin` (documented in Setup).
+- `pending` and `suspended` businesses cannot access the shop inbox, request detail, or quote-writing endpoints. Only an `active` business can read eligible requests.
+- Active means manually reviewed, not legally verified. UI and API must not describe a shop as verified.
+
+**Business status transitions (operator CLI only):**
+
+| From | To | Command | Rules |
+|---|---|---|---|
+| `pending` | `active` | `approve` | Operator must be an active platform admin; sets `approved_at` and `approved_by_user_id` |
+| `active` | `active` | `approve` | Idempotent no-op |
+| `suspended` | `active` | `approve` | Re-approval allowed; updates approval metadata |
+| `active` | `suspended` | `suspend` | Requires non-blank `--reason` |
+| any non-closed | `closed` | `close` | Requires non-blank `--reason` |
+| `closed` | `active` | `approve` | `409`; closure is terminal |
 
 ### Repair requests — consumer
 
@@ -166,7 +244,7 @@ A newly created business is `pending`; inbox and quote endpoints remain inaccess
 | POST | `/repair-requests/{id}/cancel` | Owner, draft or submitted | Cancel; safe to retry |
 | POST | `/repair-requests/{id}/images` | Owner, draft | Multipart image upload |
 | DELETE | `/repair-requests/{id}/images/{image_id}` | Owner, draft | Remove image |
-| GET | `/repair-requests/{id}/images/{image_id}` | Owner (Stage 4) | Stream private image |
+| GET | `/repair-requests/{id}/images/{image_id}` | Owner; eligible active shop (Stage 5) | Stream private image |
 | GET | `/repair-requests/{id}/quotes` | Owner | Current quotes for comparison (Stage 6) |
 
 **Create draft body:**
@@ -232,7 +310,7 @@ A newly created business is `pending`; inbox and quote endpoints remain inaccess
 
 **Image upload:** one multipart `file` per request; JPEG/PNG/WebP verified by decoded content; maximum 3 images per request; 8 MB per image; 8,650,752-byte multipart body cap. The server applies EXIF orientation, flattens transparency onto white, bounds the longest edge to 1600 px, re-encodes as JPEG quality 82, strips EXIF/GPS/XMP/ICC, and stores the bytes under a random server key outside the web root. Upload returns `201` with the image row. Uploading a fourth image returns `422`; an unsupported/malformed image returns `415`; an oversized body returns `413`; a non-draft request returns `409`.
 
-**Image download:** returns `image/jpeg` with `X-Content-Type-Options: nosniff` (global middleware), `Cache-Control: private, no-store`, and `Content-Disposition: inline`. Stage 4 authorizes the request owner only; eligible and accepted shops are added with Stage 5/6 authorization. Missing files and inaccessible images return `404`.
+**Image download:** returns `image/jpeg` with `X-Content-Type-Options: nosniff` (global middleware), `Cache-Control: private, no-store`, and `Content-Disposition: inline`. The request owner can always read the request's images. Since Stage 5, an active business can also read images on an eligible open, unexpired submitted request (matching service area and repair category, excluding requests created by any member of that business). Pending, suspended, closed, ineligible, and unrelated callers receive `404`. Accepted-shop image access remains a Stage 6 policy. Missing files and inaccessible images return `404`.
 
 **Throttles:** request creation 5/day/user, image upload 20/hour/user, image reads 120/hour/user. These limits are per process in the MVP and return `429` with `Retry-After`.
 
@@ -259,14 +337,52 @@ If `share_phone` is true, the user must have a phone number. Consent and timesta
 
 | Method | Path | Access | Purpose |
 |---|---|---|---|
-| GET | `/shop/repair-requests?limit=&offset=` | Active shop | Eligible, open requests |
-| GET | `/shop/repair-requests/{id}` | Eligible active shop | Request detail without customer identity |
-| POST | `/shop/repair-requests/{id}/quotes` | Eligible active shop | Submit quote |
-| GET | `/shop/quotes?limit=&offset=` | Active shop | Own quote history |
-| GET | `/shop/quotes/{id}` | Owning shop | Own quote; customer contact only if accepted + consent |
-| POST | `/shop/quotes/{id}/withdraw` | Owning shop | Withdraw submitted quote |
-| POST | `/shop/quotes/{id}/revisions` | Owning shop | Submit revision |
-| GET | `/shop/quotes/{id}/history` | Owning shop | Own quote history |
+| GET | `/shop/repair-requests?limit=&offset=` | Active shop | Eligible, open submitted requests (Stage 5) |
+| GET | `/shop/repair-requests/{id}` | Eligible active shop | Privacy-safe request detail (Stage 5) |
+| POST | `/shop/repair-requests/{id}/quotes` | Eligible active shop | Planned Stage 6: submit quote |
+| GET | `/shop/quotes?limit=&offset=` | Active shop | Planned Stage 6: own quote history |
+| GET | `/shop/quotes/{id}` | Owning shop | Planned Stage 6: own quote; customer contact only if accepted + consent |
+| POST | `/shop/quotes/{id}/withdraw` | Owning shop | Planned Stage 6: withdraw submitted quote |
+| POST | `/shop/quotes/{id}/revisions` | Owning shop | Planned Stage 6: submit revision |
+| GET | `/shop/quotes/{id}/history` | Owning shop | Planned Stage 6: own quote history |
+
+**Stage 5 shop inbox rules:**
+
+- The caller must have an actively owned business with status `active`. A user with no owned business, or a `pending`, `suspended`, or `closed` business, receives `403`.
+- Eligible requests are `submitted`, not older than 14 days, in one of the business's `service_areas`, with a `repair_category` in the business's opted-in categories, and not created by any user who is a member of the business (any member row, active or not).
+- `GET /shop/repair-requests` returns the standard page envelope (`limit` default 20, maximum 50, non-negative `offset`), newest `submitted_at` first. Overdue submitted requests are lazily transitioned to `expired` before the query.
+- `GET /shop/repair-requests/{id}` returns `404` when the request is absent, closed/cancelled/expired, outside the shop's area or category, created by a business member, or belongs to another ineligible context. Non-active shops receive `403` on inbox endpoints.
+- Shop request schemas intentionally omit `client_request_id`, customer identity, customer contact details, and exact customer address. Eligible shops see the device, repair category, description, area, submission/expiry timestamps, and private image metadata/URLs only.
+
+**Shop request response:**
+
+```json
+{
+  "id": "…",
+  "status": "submitted",
+  "device_model": {
+    "id": "…", "brand_id": "…", "brand_name": "Samsung",
+    "name": "Galaxy A15", "release_year": 2023
+  },
+  "custom_device_label": null,
+  "repair_category": { "id": "…", "name": "Screen replacement", "slug": "screen-replacement" },
+  "description": "Cracked screen on the top-right corner.",
+  "area": { "id": "…", "district_id": "…", "district_name": "Kathmandu", "name": "Thamel" },
+  "images": [
+    {
+      "id": "…", "content_type": "image/jpeg", "byte_size": 184320,
+      "width": 1600, "height": 1200,
+      "created_at": "2026-02-01T09:00:00Z",
+      "url": "/api/v1/repair-requests/…/images/…"
+    }
+  ],
+  "image_count": 1,
+  "submitted_at": "2026-02-01T10:00:00Z",
+  "expires_at": "2026-02-15T10:00:00Z"
+}
+```
+
+Images in shop responses are fetched through the authenticated `/repair-requests/{id}/images/{image_id}` endpoint; eligible shops receive `404` once access no longer applies. No quote submission, comparison, or acceptance endpoint is implemented in Stage 5.
 
 **Quote body:**
 
@@ -352,13 +468,16 @@ Rules:
 | Endpoint group | Consumer | Shop owner | Admin |
 |---|---|---|---|
 | Own requests/quotes | Yes | Own consumer records | No |
-| Other requests | No | Eligible open requests only | Support-only, logged |
-| Images | Own request | Eligible open requests; accepted request | Support-only |
+| Other requests | No | Eligible open requests only (Stage 5) | Support-only, logged |
+| Images | Own request | Eligible open requests (Stage 5); accepted request (planned Stage 6) | Support-only |
 | Competitor quotes | No | No | No routine access |
-| Shop inbox | No | Active, eligible business | No |
+| Shop inbox | No | Active, eligible business only | No |
+| Shop profile/categories/areas | No | Own business only, not after closure | No |
 | Accept/decline | Own request only | No | No |
-| Business status | No | Read-only | CLI |
-| Admin promotion | No | No | CLI |
+| Business status | No | Not editable (HTTP); read own status | CLI only |
+| Admin promotion | No | No | CLI only |
+
+Stage 5 is implemented; quote rows and accepted-shop access in this table are the target policy for Stage 6 and are not currently exposed.
 
 ## 7. Rate limits (initial)
 

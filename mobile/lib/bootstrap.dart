@@ -7,6 +7,7 @@ import 'features/auth/presentation/bloc/auth_bloc.dart';
 import 'features/auth/presentation/bloc/auth_event.dart';
 import 'features/catalog/domain/catalog_repository.dart';
 import 'features/requests/domain/request_repository.dart';
+import 'features/shop/domain/shop_repository.dart';
 
 /// Initializes configuration, dependencies, and the widget tree.
 Future<void> bootstrap() async {
@@ -23,6 +24,7 @@ Future<void> bootstrap() async {
       authBloc: authBloc,
       catalogRepository: appLocator<CatalogRepository>(),
       requestRepository: appLocator<RequestRepository>(),
+      shopRepository: appLocator<ShopRepository>(),
       photoPicker: appLocator<PhotoPicker>(),
     ),
   );

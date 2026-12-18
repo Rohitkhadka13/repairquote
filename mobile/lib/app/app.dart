@@ -9,6 +9,8 @@ import '../features/auth/presentation/bloc/auth_state.dart';
 import '../features/catalog/domain/catalog_repository.dart';
 import '../features/requests/domain/request_repository.dart';
 import '../features/requests/presentation/bloc/requests_cubit.dart';
+import '../features/shop/domain/shop_repository.dart';
+import '../features/shop/presentation/bloc/shop_cubit.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'router/app_router.dart';
 import 'theme/app_theme.dart';
@@ -19,6 +21,7 @@ class RepairQuoteApp extends StatefulWidget {
     required this.authBloc,
     required this.catalogRepository,
     required this.requestRepository,
+    required this.shopRepository,
     required this.photoPicker,
     this.router,
   });
@@ -26,6 +29,7 @@ class RepairQuoteApp extends StatefulWidget {
   final AuthBloc authBloc;
   final CatalogRepository catalogRepository;
   final RequestRepository requestRepository;
+  final ShopRepository shopRepository;
   final PhotoPicker photoPicker;
 
   /// Optional router injection for tests.
@@ -39,12 +43,16 @@ class _RepairQuoteAppState extends State<RepairQuoteApp> {
   late final RequestsCubit _requestsCubit = RequestsCubit(
     repository: widget.requestRepository,
   );
+  late final ShopCubit _shopCubit = ShopCubit(
+    repository: widget.shopRepository,
+  );
   late final GoRouter _router =
       widget.router ??
       createAppRouter(
         authBloc: widget.authBloc,
         catalogRepository: widget.catalogRepository,
         requestRepository: widget.requestRepository,
+        shopRepository: widget.shopRepository,
         photoPicker: widget.photoPicker,
       );
   StreamSubscription<AuthState>? _authSubscription;
@@ -64,6 +72,7 @@ class _RepairQuoteAppState extends State<RepairQuoteApp> {
     } else if (state.status != AuthStatus.authenticated &&
         _lastAuthStatus == AuthStatus.authenticated) {
       _requestsCubit.clear();
+      _shopCubit.clear();
     }
     _lastAuthStatus = state.status;
   }
@@ -72,6 +81,7 @@ class _RepairQuoteAppState extends State<RepairQuoteApp> {
   void dispose() {
     unawaited(_authSubscription?.cancel());
     unawaited(_requestsCubit.close());
+    unawaited(_shopCubit.close());
     if (widget.router == null) {
       _router.dispose();
     }
@@ -84,6 +94,7 @@ class _RepairQuoteAppState extends State<RepairQuoteApp> {
       providers: [
         BlocProvider<AuthBloc>.value(value: widget.authBloc),
         BlocProvider<RequestsCubit>.value(value: _requestsCubit),
+        BlocProvider<ShopCubit>.value(value: _shopCubit),
       ],
       child: MaterialApp.router(
         onGenerateTitle: (context) => AppLocalizations.of(context).appName,

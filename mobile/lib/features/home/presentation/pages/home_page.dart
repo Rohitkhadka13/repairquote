@@ -53,6 +53,10 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _openRequests() => _pushAndRefresh(RoutePaths.requests);
 
+  Future<void> _openShop() async {
+    await context.push(RoutePaths.shop);
+  }
+
   Future<void> _confirmLogoutAll(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
     final confirmed = await showDialog<bool>(
@@ -133,6 +137,8 @@ class _HomePageState extends State<HomePage> {
                       onRetry: requests.load,
                       onStart: _startNew,
                     ),
+                    const SizedBox(height: AppSpacing.lg),
+                    _ShopEntryCard(onOpenShop: () => unawaited(_openShop())),
                     const SizedBox(height: AppSpacing.lg),
                     _AccountCard(user: user),
                     const SizedBox(height: AppSpacing.lg),
@@ -411,6 +417,47 @@ class _StartRequestCard extends StatelessWidget {
             child: Text(l10n.homeStartRequestCta),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ShopEntryCard extends StatelessWidget {
+  const _ShopEntryCard({required this.onOpenShop});
+
+  final VoidCallback onOpenShop;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Card(
+      key: const ValueKey('home-shop-card'),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.storefront_outlined, color: colorScheme.primary),
+            const SizedBox(height: AppSpacing.sm),
+            Text(l10n.homeShopTitle, style: textTheme.titleLarge),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              l10n.homeShopBody,
+              style: textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            FilledButton.tonal(
+              key: const ValueKey('home-shop-tools'),
+              onPressed: onOpenShop,
+              child: Text(l10n.homeShopCta),
+            ),
+          ],
+        ),
       ),
     );
   }

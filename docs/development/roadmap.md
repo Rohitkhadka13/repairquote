@@ -1,7 +1,7 @@
 # RepairQuote — Development Roadmap
 
-- **Status:** Stage 4 repair requests and private images implemented locally; Stage 5 next
-- **Last updated:** 2026-12-15
+- **Status:** Stage 5 shop onboarding and eligible-request inbox implemented locally; Stage 6 next
+- **Last updated:** 2026-12-18
 - **Assumption:** 2–3 focused hours per day, AI-assisted implementation, mandatory human review
 
 ## 1. Estimates
@@ -76,6 +76,8 @@
 - Authorization tests for pending, suspended, ineligible, and own-member cases.
 
 **Acceptance:** pending/suspended shops cannot quote; approved shop sees only eligible open requests and no customer identity.
+
+**Status:** implemented locally. Migration `0005_businesses` adds businesses, active owner memberships, primary locations, service areas, and repair categories with partial unique indexes for one active owner per business and one actively owned business per user. Businesses start `pending`; owners can view their profile in any status and edit profile, categories, and service areas while `pending`, `active`, or `suspended` (not after closure). Business status and admin flags are changed only through the server CLI: `approve`/`suspend`/`close` require an active platform-admin operator account, admin promotion/demotion is CLI-only, and status changes emit structured logs. The shop inbox requires an active business and filters open, unexpired submitted requests by service area and repair category, excluding requests from any business member; shop views omit customer identity and contact details. Eligible active shops can read eligible request images; ineligible or non-active callers retain `404`, and accepted-shop access is deferred to Stage 6. The Flutter app adds onboarding, pending/active/suspended/closed dashboards, profile editing, a locally locked inbox for non-active shops, and privacy-safe inbox/detail screens with authenticated photo loading. Backend (`117 passed`) and mobile (`154 passed`) suites pass, migrations are drift-free, and the debug APK builds. Stage 5 has not yet been smoke-tested on a physical device; remote CI and Docker Compose remain unrun.
 
 ## 7. Stage 6 — Quotes and comparison
 

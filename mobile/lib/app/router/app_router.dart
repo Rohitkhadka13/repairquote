@@ -19,6 +19,13 @@ import '../../features/requests/presentation/bloc/request_wizard_cubit.dart';
 import '../../features/requests/presentation/pages/request_detail_page.dart';
 import '../../features/requests/presentation/pages/request_wizard_page.dart';
 import '../../features/requests/presentation/pages/requests_page.dart';
+import '../../features/shop/domain/shop_repository.dart';
+import '../../features/shop/presentation/bloc/shop_inbox_cubit.dart';
+import '../../features/shop/presentation/bloc/shop_request_detail_cubit.dart';
+import '../../features/shop/presentation/pages/shop_edit_page.dart';
+import '../../features/shop/presentation/pages/shop_inbox_page.dart';
+import '../../features/shop/presentation/pages/shop_page.dart';
+import '../../features/shop/presentation/pages/shop_request_detail_page.dart';
 import '../../l10n/generated/app_localizations.dart';
 
 /// Central route paths. Paths and names are added only when a screen exists.
@@ -31,6 +38,10 @@ abstract final class RoutePaths {
   static const String requests = '/requests';
   static const String requestNew = '/requests/new';
   static const String requestDetail = '/requests/:id';
+  static const String shop = '/shop';
+  static const String shopEdit = '/shop/edit';
+  static const String shopInbox = '/shop/inbox';
+  static const String shopRequestDetail = '/shop/requests/:id';
 }
 
 abstract final class RouteNames {
@@ -42,12 +53,17 @@ abstract final class RouteNames {
   static const String requests = 'requests';
   static const String requestNew = 'requestNew';
   static const String requestDetail = 'requestDetail';
+  static const String shop = 'shop';
+  static const String shopEdit = 'shopEdit';
+  static const String shopInbox = 'shopInbox';
+  static const String shopRequestDetail = 'shopRequestDetail';
 }
 
 GoRouter createAppRouter({
   required AuthBloc authBloc,
   required CatalogRepository catalogRepository,
   required RequestRepository requestRepository,
+  required ShopRepository shopRepository,
   required PhotoPicker photoPicker,
 }) {
   return GoRouter(
@@ -62,7 +78,9 @@ GoRouter createAppRouter({
       final onProtectedScreen =
           location == RoutePaths.home ||
           location == RoutePaths.requests ||
-          location.startsWith('${RoutePaths.requests}/');
+          location.startsWith('${RoutePaths.requests}/') ||
+          location == RoutePaths.shop ||
+          location.startsWith('${RoutePaths.shop}/');
 
       if (status == AuthStatus.restoring) {
         return onSplash ? null : RoutePaths.splash;
@@ -150,6 +168,40 @@ GoRouter createAppRouter({
         path: RoutePaths.requests,
         name: RouteNames.requests,
         builder: (context, state) => const RequestsPage(),
+      ),
+      GoRoute(
+        path: RoutePaths.shop,
+        name: RouteNames.shop,
+        builder: (context, state) =>
+            ShopPage(catalogRepository: catalogRepository),
+      ),
+      GoRoute(
+        path: RoutePaths.shopEdit,
+        name: RouteNames.shopEdit,
+        builder: (context, state) =>
+            ShopEditPage(catalogRepository: catalogRepository),
+      ),
+      GoRoute(
+        path: RoutePaths.shopInbox,
+        name: RouteNames.shopInbox,
+        builder: (context, state) => BlocProvider<ShopInboxCubit>(
+          create: (_) => ShopInboxCubit(repository: shopRepository),
+          child: const ShopInboxPage(),
+        ),
+      ),
+      GoRoute(
+        path: RoutePaths.shopRequestDetail,
+        name: RouteNames.shopRequestDetail,
+        builder: (context, state) {
+          final requestId = state.pathParameters['id'] ?? '';
+          return BlocProvider<ShopRequestDetailCubit>(
+            create: (_) => ShopRequestDetailCubit(repository: shopRepository),
+            child: ShopRequestDetailPage(
+              requestId: requestId,
+              repository: shopRepository,
+            ),
+          );
+        },
       ),
     ],
     errorBuilder: (context, state) {

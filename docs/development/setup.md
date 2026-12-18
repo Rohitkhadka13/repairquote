@@ -1,7 +1,7 @@
 # RepairQuote — Local Setup
 
-- **Status:** Stage 4 repair requests and private images implemented locally; Stage 4 Android device smoke test completed
-- **Last updated:** 2026-12-15
+- **Status:** Stage 5 shop onboarding and eligible-request inbox implemented locally; Stage 5 device smoke test pending
+- **Last updated:** 2026-12-18
 - **Platforms:** macOS or Linux for development; Android app and PostgreSQL-backed API
 
 ## 1. Prerequisites
@@ -165,6 +165,36 @@ The first real import of fixture `1.0.0` reports 13 brands, 47 models, 9 repair 
 - `--dry-run` applies inside a transaction and rolls back, so it validates without changing data.
 
 From the repository root, `make catalog-dry-run` and `make catalog-import` wrap the same commands. The fixture is curated data, not fake market activity. Never create fake shops, quotes, reviews, or market statistics.
+
+### Business onboarding and operator CLI
+
+A signed-in mobile user can create a shop from the home screen's shop card; the shop starts `pending` and has no inbox access. Approve it with the server CLI before the shop inbox becomes available:
+
+```bash
+cd backend
+
+# List shops (optional: --status pending|active|suspended|closed, --limit, --offset)
+uv run python -m app.cli.manage_business list
+uv run python -m app.cli.manage_business list --status pending
+
+# First promote an existing account to platform admin (CLI/DB access only)
+uv run python -m app.cli.manage_business promote-admin ops@example.com
+
+# Business status commands require --operator-email of an active platform admin
+uv run python -m app.cli.manage_business approve <BUSINESS_ID> --operator-email ops@example.com
+uv run python -m app.cli.manage_business suspend <BUSINESS_ID> --operator-email ops@example.com --reason "Document review"
+uv run python -m app.cli.manage_business close <BUSINESS_ID> --operator-email ops@example.com --reason "Owner requested closure"
+
+# Remove platform admin access
+uv run python -m app.cli.manage_business demote-admin ops@example.com
+```
+
+- `list` supports optional `--status pending|active|suspended|closed`, `--limit` (1–200), and `--offset`.
+- Status values are `pending`, `active`, `suspended`, and `closed`. Only the CLI changes them; there are no HTTP admin endpoints and clients cannot send status or approval fields.
+- `approve` activates `pending` or `suspended` shops and records approval metadata (`approved_at`, `approved_by_user_id`); approving an already active shop is a no-op, and a `closed` shop cannot be approved. `suspend` requires `--reason` and applies only to an active shop. `close` requires `--reason`, applies to any non-closed shop, and is terminal. `approve`/`suspend`/`close` require an active platform-admin operator account.
+- `promote-admin` and `demote-admin` are CLI/DB-only operations; there are no HTTP endpoints for changing admin status.
+- Status and admin changes emit structured `business_status_changed` / `platform_admin_changed` logs without customer data.
+- Stage 5 adds migration `0005_businesses`; `uv run alembic upgrade head` applies it. Restart the local uvicorn process after pulling Stage 5 so the new endpoints and image authorization are live.
 
 Rules:
 

@@ -1,6 +1,8 @@
 from fastapi import APIRouter, Depends, Response
+from sqlalchemy.orm import Session
 
 from app.core.rate_limit import rate_limit
+from app.db.session import get_session
 from app.modules.auth.dependencies import (
     get_auth_service,
     get_current_user,
@@ -13,9 +15,11 @@ from app.modules.auth.schemas import (
     MeResponse,
     RefreshRequest,
     RegisterRequest,
+    ShopSummary,
     UserResponse,
 )
 from app.modules.auth.service import AuthService, IssuedSession
+from app.modules.businesses.eligibility import owned_business_for_user
 from app.modules.users.models import User
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -94,5 +98,13 @@ def logout_all(
 
 
 @router.get("/me", response_model=MeResponse)
-def me(current_user: User = Depends(get_current_user)) -> MeResponse:
-    return MeResponse(user=UserResponse.model_validate(current_user))
+def me(
+    current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+) -> MeResponse:
+    business = owned_business_for_user(session, current_user.id)
+    shop = ShopSummary.model_validate(business) if business is not None else None
+    return MeResponse(
+        user=UserResponse.model_validate(current_user),
+        shop=shop,
+    )

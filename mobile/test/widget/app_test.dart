@@ -10,6 +10,7 @@ import '../support/auth_app_harness.dart';
 import '../support/auth_test_data.dart';
 import '../support/catalog_test_data.dart';
 import '../support/request_test_data.dart';
+import '../support/shop_test_data.dart';
 
 void main() {
   testWidgets('unauthenticated launch lands on the welcome screen', (
@@ -31,11 +32,13 @@ void main() {
     final bloc = AuthBloc(repository: repository, sessionEvents: events);
     final catalog = FakeCatalogRepository();
     final requests = FakeRequestRepository();
+    final shop = FakeShopRepository();
     final picker = FakePhotoPicker();
     final router = createAppRouter(
       authBloc: bloc,
       catalogRepository: catalog,
       requestRepository: requests,
+      shopRepository: shop,
       photoPicker: picker,
     );
 
@@ -48,6 +51,7 @@ void main() {
         authBloc: bloc,
         catalogRepository: catalog,
         requestRepository: requests,
+        shopRepository: shop,
         photoPicker: picker,
         router: router,
       ),
@@ -69,11 +73,13 @@ void main() {
     final bloc = AuthBloc(repository: repository, sessionEvents: events);
     final catalog = FakeCatalogRepository();
     final requests = FakeRequestRepository();
+    final shop = FakeShopRepository();
     final picker = FakePhotoPicker();
     final router = createAppRouter(
       authBloc: bloc,
       catalogRepository: catalog,
       requestRepository: requests,
+      shopRepository: shop,
       photoPicker: picker,
     );
 
@@ -86,6 +92,7 @@ void main() {
         authBloc: bloc,
         catalogRepository: catalog,
         requestRepository: requests,
+        shopRepository: shop,
         photoPicker: picker,
         router: router,
       ),
@@ -107,11 +114,13 @@ void main() {
     final bloc = AuthBloc(repository: repository, sessionEvents: events);
     final catalog = FakeCatalogRepository();
     final requests = FakeRequestRepository();
+    final shop = FakeShopRepository();
     final picker = FakePhotoPicker();
     final router = createAppRouter(
       authBloc: bloc,
       catalogRepository: catalog,
       requestRepository: requests,
+      shopRepository: shop,
       photoPicker: picker,
     );
 
@@ -124,6 +133,7 @@ void main() {
         authBloc: bloc,
         catalogRepository: catalog,
         requestRepository: requests,
+        shopRepository: shop,
         photoPicker: picker,
         router: router,
       ),
