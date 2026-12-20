@@ -1,8 +1,8 @@
 # Development Log
 
-- **Last updated:** 2026-12-18
-- **Current stage:** Stage 5 — shop onboarding, approval state, service areas/categories, and eligible-request inbox implemented locally; Stage 6 next
-- **Application code:** Flutter auth, catalogue, request, and shop flows plus FastAPI auth/users/catalogue/request/business/shop APIs and operator CLIs exist
+- **Last updated:** 2026-12-20
+- **Current stage:** Stage 6 — quotes, revisions, acceptance/contact consent, accepted-shop access, notifications, expiry CLI, and mobile quote/comparison flows implemented locally and pushed to GitHub; Stage 7 next
+- **Application code:** Flutter auth, catalogue, request, shop, quote, and notification flows plus FastAPI auth/users/catalogue/request/business/shop/quote/notification APIs and operator CLIs exist
 
 ## 2026-12-10 — Stage 0
 
@@ -411,6 +411,84 @@ Stage 6 — quotes and comparison:
 3. Add accepted-shop access to request images, shop quote history, customer notifications, and append-only quote/request history/audit rules.
 4. Add Flutter quote submission, customer comparison/sorting, acceptance confirmation, revision approval/decline, and contact-sharing consent screens.
 5. Add authorization, concurrency, expiry, and notification tests; then restart the local API and smoke-test Stages 5–6 on a device.
+
+## 2026-12-20 — Stage 6
+
+### Completed
+
+- Backend schema and migration:
+  - Added migration `0006_quotes` with `quotes`, `quote_status_history`, `repair_request_status_history`, and `notifications`; applied it to the development and test databases.
+  - `quotes` stores the server-generated stored `total_cost_npr = labour_cost_npr + parts_cost_npr`, with no `expired_at` column and no draft status. Partial unique indexes enforce one current submitted quote per business/request (`ux_quotes_open_per_shop`), one accepted quote per request (`ux_quotes_accepted_per_request`), and at most one current submitted successor per quote (`ux_quotes_single_successor`), alongside unique `(repair_request_id, business_id, revision_no)`.
+  - The migration's guarded `DO` block revokes `UPDATE, DELETE, TRUNCATE` and grants `SELECT, INSERT` on both history tables to `repairquote_app` when the role exists; the runtime role cannot rewrite the audit trail.
+  - `repair_request_status_history` records draft creation, submit, draft/submitted cancellation, acceptance, and expiry. `quote_status_history` records every quote lifecycle transition. There is no HTTP endpoint for request history.
+- Backend API and CLI:
+  - Consumer quote endpoints: `GET /repair-requests/{id}/quotes` (owner-only comparison of current `submitted`/`accepted` quotes, newest first), `GET /quotes/{id}` (role-filtered customer or shop view; only customer reads set `viewed_at`), `POST /quotes/{id}/accept`, `POST /quotes/{id}/decline`, and `GET /quotes/{id}/history`.
+  - Acceptance is owner-only, transactional, row-locked, backed by the accepted-quote partial index, and idempotent on repeat. Initial acceptance requires the request to be `submitted`, the quote `submitted`, and both unexpired; it closes other submitted quotes as `closed` with history, notifies non-selected shops with `quote_declined` titled “Estimate not selected”, and notifies active members of the accepted shop with `quote_accepted` including `total_cost_npr`. Unusable/conflicting states return `409` with `urn:repairquote:error:quote-not-acceptable`; the owning shop receives `403`; unrelated callers receive `404`.
+  - Contact consent: `share_phone` defaults to `false`; requesting phone sharing without an account phone returns `422` with field `phone` and code `required_for_consent`; `contact_share_consent_at` is recorded on acceptance. Shop responses expose `customer_contact` only while the quote is currently `accepted`, `share_phone` is true, the consent timestamp exists, and the customer account still has a phone.
+  - Shop quote endpoints: `POST /shop/repair-requests/{id}/quotes`, `GET /shop/quotes`, `GET /shop/quotes/{id}`, `POST /shop/quotes/{id}/withdraw`, `POST /shop/quotes/{id}/revisions`, and `GET /shop/quotes/{id}/history`. They require an active owned business (`403` otherwise), scope objects to the owning business (`404` otherwise), and embed a privacy-safe request summary in `ShopQuoteResponse` (no description, photos, customer identity, or address).
+  - Submitted quotes are immutable. Revision `reason` is mandatory (trimmed 1–500 characters), and the revision lineage is capped at five quote rows. Revising a submitted quote marks it `superseded` and inserts the successor in the same transaction; revising an accepted quote creates a pending `submitted` revision while the old accepted quote stays active. Explicit customer approval atomically moves old `accepted → superseded` and revision `submitted → accepted`, copies `share_phone`/`contact_share_consent_at`, and keeps the request `accepted`; declining marks only the revision `declined` and leaves the old accepted quote active.
+  - `GET /businesses/{id}` now returns a public-safe `PublicBusinessResponse` to authenticated customers who have a quote relationship with that business on one of their own requests; all other callers receive `404`.
+  - Accepted-shop access is implemented for request detail and image downloads: the active business owning the accepted quote can reopen the accepted request’s privacy-safe detail and images. Non-selected, ineligible, non-active, and unrelated callers receive `404` once the request closes.
+  - Notification endpoints: `GET /notifications` (with `unread_count` across all unread rows), `POST /notifications/{id}/read`, and `POST /notifications/read-all`. Notifications are written in the same transaction for quote submitted, accepted, declined, revised, withdrawn, request cancelled, and request expired; `data` holds only entity IDs and integer amounts.
+  - Shared lifecycle module `app.modules.quotes.lifecycle` handles lazy request (14-day) and quote (`expires_at`) expiry, closes open quotes with history/notifications, and backs the new idempotent CLI `uv run python -m app.cli.expire_quotes` (prints `Expired N repair requests and N estimates.`).
+  - Quote submission and revision share a 10/day/shop rate limit through the user-scoped `quote-mutation` limiter; validation failures and duplicates also consume budget, and exhaustion returns `429` with `Retry-After`.
+- Flutter:
+  - Added quote data/domain/cubit layers (sealed failures, Freezed models/DTOs, Dio client, repository, failure mapper) for customer comparison, quote detail/accept/decline, and shop quote submission/revision/withdrawal/history.
+  - Added notifications data/domain/cubit layers with an app-level `NotificationsCubit` loaded on authentication and cleared on sign-out, an unread badge button in the Home/Requests/Shop app bars, a notification inbox, and mark-one/mark-all-read actions.
+  - Added protected routes `/requests/:id/quotes`, `/quotes/:id`, `/notifications`, `/shop/quotes`, `/shop/quotes/:id`, `/shop/quotes/:id/revise`, `/shop/requests/:id`, and `/shop/requests/:id/quote`.
+  - Customer UI: quote entry on request detail, comparison list with client-side sorting (newest, lowest total, fastest, expiring soon), quote detail with accept/decline sheets, phone-sharing consent, pending revision approve/decline, and tolerant secondary history/public-business loading.
+  - Shop UI: estimate form with whole-NPR field validation and a defensive signed-32-bit total guard, estimate history, quote detail with withdraw/revision actions, accepted contact shown only when the server returns it, and privacy notes.
+  - Fixed the app auth lifecycle so `_lastAuthStatus` is initialized in `initState` before subscribing, ensuring notifications load after session restore; quote action errors are owned by the accept/decline sheet and cleared when reopening it; comparison refresh failures keep existing content; notification read failures preserve unread state.
+- Tests and documentation:
+  - Added backend integration suite `tests/integration/test_quotes.py` (12 tests) plus an append-only history database test covering runtime-role write denial; the full backend suite reports `131 passed`.
+  - Added Flutter unit tests for quote/notification API parsing, failure mapping, and cubits; added widget flows `quote_flow_test.dart` (21 tests) and `notification_flow_test.dart` (11 tests); the full mobile suite reports `263 passed`.
+  - Updated API contracts, database schema, security design, system design, test strategy, roadmap, setup, README, and repository structure for Stage 6.
+
+### Verification executed
+
+- Backend:
+  - `uv run ruff format --check .`, `uv run ruff check .`, `uv run mypy app tests`: clean.
+  - `uv run pytest -q`: `131 passed` against PostgreSQL 16.16 test database.
+  - `uv run alembic current`: `0006_quotes (head)`; `uv run alembic check`: no new upgrade operations detected.
+- Mobile:
+  - `dart format --output=none --set-exit-if-changed lib test`: clean.
+  - `flutter analyze`: no issues.
+  - `flutter test`: `263 passed`.
+  - `flutter build apk --debug`: succeeded; refreshed `mobile/build/app/outputs/flutter-apk/app-debug.apk`.
+- Remote:
+  - Added `origin` (`https://github.com/Rohitkhadka13/repairquote.git`) and pushed `main`. Before pushing, tracked/staged files were audited: only placeholder `.env.example` files are tracked; `.env`, `backend/.env`, `mobile/android/local.properties`, keystores, private images, build outputs, and virtualenvs remain ignored and untracked.
+
+### Environment notes and unverified items
+
+- GitHub Actions CI runs have now been triggered on GitHub by pushing `main` (the first run was cancelled/superseded and the Stage 6 run was still in progress at the last check). Do not claim CI green until the workflow completes successfully on GitHub.
+- Docker Compose remains unexecuted locally because Docker is unavailable. PostgreSQL behavior was verified on a Homebrew PostgreSQL 16.16 cluster.
+- The local `uvicorn` process on `0.0.0.0:8000` predates Stage 6 and must be restarted before manual/device verification.
+- Stages 5 and 6 have not yet been smoke-tested on a physical device. The Stage 6 debug APK builds and is covered by backend integration and Flutter unit/widget suites.
+- Draft/image retention cleanup and scheduled automation remain deferred; `app.cli.expire_quotes` is ready for manual or cron operation.
+- Email verification and password reset remain blocked on a transactional-email provider.
+- Per-IP and per-user throttles remain per-process; multi-worker deployment needs proxy-level limits or shared storage.
+- Manual QA items still pending: Stage 5–6 device smoke test, offline/slow-network upload retry, upload failure/remove, the 3-photo limit, draft cancellation, 200% text scale, and a screen-reader pass.
+
+### Decisions
+
+- Server-generated stored totals and partial unique indexes (`ux_quotes_open_per_shop`, `ux_quotes_accepted_per_request`, `ux_quotes_single_successor`) enforce quote invariants; there is no quote draft state and no `expired_at` column.
+- Revising a submitted quote supersedes it immediately in the same transaction as the successor insert. Revising an accepted quote creates a pending revision that requires explicit customer approval and copies the old accepted quote’s consent fields on approval.
+- The customer comparison list shows only current (`submitted`/`accepted`) quotes, newest first, with sorting handled client-side; declined, withdrawn, expired, superseded, and closed quotes remain visible only in shop history.
+- History endpoints expose role-safe actors (`customer`, `shop`, `system`) and never user IDs; both history tables are append-only for the runtime role.
+- Notifications are in-app PostgreSQL rows created in the same transaction, with only IDs/amounts in `data`; shop-targeted events fan out to active business members. Standalone submitted-quote expiry records history without a notification.
+- Contact data is derived per request: revealed only when the quote is currently accepted, phone sharing was consented, and the customer still has a phone. Pending revisions and non-selected shops never reveal contact or whether a phone exists.
+- A shared lifecycle layer keeps lazy expiry and the CLI job consistent for history and notifications; the 10/day/shop `quote-mutation` limiter is shared by submit and revision.
+- Mobile `NotificationsCubit` is app-level, loaded on authentication, and cleared on sign-out; quote detail tolerates secondary history/public-business failures without hiding the primary quote or actions.
+
+### Next
+
+Stage 7 — hardening and pilot:
+
+1. Restart local `uvicorn`, confirm `0006_quotes` is applied, and smoke-test Stages 5–6 end-to-end on a physical device.
+2. Run the Stage 7 hardening checklist, dependency audit, secret scan, and backup/restore drill.
+3. Verify CI on GitHub and address any workflow drift.
+4. Complete accessibility, 200% text scale, low-end device, and slow-network QA; build a signed APK.
+5. Onboard pilot shops and run the pilot measurement plan.
 
 ## Log rules
 

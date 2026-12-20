@@ -1,7 +1,7 @@
 # RepairQuote — Development Roadmap
 
-- **Status:** Stage 5 shop onboarding and eligible-request inbox implemented locally; Stage 6 next
-- **Last updated:** 2026-12-18
+- **Status:** Stages 1–6 implemented locally and pushed to GitHub; Stage 7 hardening and pilot next
+- **Last updated:** 2026-12-20
 - **Assumption:** 2–3 focused hours per day, AI-assisted implementation, mandatory human review
 
 ## 1. Estimates
@@ -77,7 +77,7 @@
 
 **Acceptance:** pending/suspended shops cannot quote; approved shop sees only eligible open requests and no customer identity.
 
-**Status:** implemented locally. Migration `0005_businesses` adds businesses, active owner memberships, primary locations, service areas, and repair categories with partial unique indexes for one active owner per business and one actively owned business per user. Businesses start `pending`; owners can view their profile in any status and edit profile, categories, and service areas while `pending`, `active`, or `suspended` (not after closure). Business status and admin flags are changed only through the server CLI: `approve`/`suspend`/`close` require an active platform-admin operator account, admin promotion/demotion is CLI-only, and status changes emit structured logs. The shop inbox requires an active business and filters open, unexpired submitted requests by service area and repair category, excluding requests from any business member; shop views omit customer identity and contact details. Eligible active shops can read eligible request images; ineligible or non-active callers retain `404`, and accepted-shop access is deferred to Stage 6. The Flutter app adds onboarding, pending/active/suspended/closed dashboards, profile editing, a locally locked inbox for non-active shops, and privacy-safe inbox/detail screens with authenticated photo loading. Backend (`117 passed`) and mobile (`154 passed`) suites pass, migrations are drift-free, and the debug APK builds. Stage 5 has not yet been smoke-tested on a physical device; remote CI and Docker Compose remain unrun.
+**Status:** implemented locally. Migration `0005_businesses` adds businesses, active owner memberships, primary locations, service areas, and repair categories with partial unique indexes for one active owner per business and one actively owned business per user. Businesses start `pending`; owners can view their profile in any status and edit profile, categories, and service areas while `pending`, `active`, or `suspended` (not after closure). Business status and admin flags are changed only through the server CLI: `approve`/`suspend`/`close` require an active platform-admin operator account, admin promotion/demotion is CLI-only, and status changes emit structured logs. The shop inbox requires an active business and filters open, unexpired submitted requests by service area and repair category, excluding requests from any business member; shop views omit customer identity and contact details. Eligible active shops can read eligible request images; ineligible or non-active callers retain `404`, and accepted-shop access was deferred to Stage 6 (now delivered). The Flutter app adds onboarding, pending/active/suspended/closed dashboards, profile editing, a locally locked inbox for non-active shops, and privacy-safe inbox/detail screens with authenticated photo loading. At Stage 5 completion, backend (`117 passed`) and mobile (`154 passed`) suites passed, migrations were drift-free, and the debug APK built. Stage 5 has not yet been smoke-tested on a physical device; remote CI and Docker Compose remain unrun.
 
 ## 7. Stage 6 — Quotes and comparison
 
@@ -90,6 +90,8 @@
 - Concurrency, IDOR, immutability, and revision tests.
 
 **Acceptance:** complete consumer → request → shop quote → compare → accept → revision journey works; one accepted quote maximum; no silent changes.
+
+**Status:** implemented locally. Migration `0006_quotes` adds quotes with server-generated stored totals, append-only `quote_status_history` and `repair_request_status_history` with runtime-role `SELECT`/`INSERT` only, and in-app `notifications`. Partial unique indexes enforce one current submitted quote per business/request, one accepted quote per request, and at most one current submitted successor per quote. Backend endpoints cover customer comparison/detail/history, accept/decline with phone-sharing consent, pending-revision approval/decline, shop submission/withdrawal/revision/history, accepted-shop request/image access, quote-relationship public business profiles, and owner-scoped notification listing/read actions. Expiry is enforced lazily and persisted idempotently by `uv run python -m app.cli.expire_quotes`; quote submission and revision share a 10/day/shop throttle. The Flutter app adds quote comparison with client-side sorting, quote detail with accept/decline sheets and consent, revision approval/decline, shop quote form/history/detail/withdraw, and an app-level notification inbox with unread badges. Backend (`131 passed`) and mobile (`263 passed`) suites pass, Ruff/mypy are clean, migrations are drift-free, and the debug APK builds. Stages 5–6 have not yet been smoke-tested on a physical device after restarting the local API; the end-of-Stage-6 human authorization-matrix and quote state-machine review, confirmation of the remote CI run, Docker Compose verification, and Stage 7 hardening/pilot remain pending.
 
 ## 8. Stage 7 — Hardening and pilot
 

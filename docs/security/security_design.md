@@ -1,7 +1,7 @@
 # RepairQuote — Security Design and Threat Model
 
 - **Status:** Stages 1–6 implemented locally; shop onboarding, operator approval, eligible-request inbox, quotes, revisions, acceptance/contact consent, accepted-shop access, append-only status history, notifications, and expiry CLI included
-- **Last updated:** 2026-12-19
+- **Last updated:** 2026-12-20
 - **Scope:** MVP Android app, FastAPI API, PostgreSQL, private image storage, operator CLI
 
 ## 1. Security goals

@@ -1,7 +1,7 @@
 # RepairQuote — System Design
 
 - **Status:** Stages 1–6 implemented locally (modular monolith, PostgreSQL, private local images, Flutter consumer/shop app, CLI expiry job); Stage 7 hardening/pilot next
-- **Last updated:** 2026-12-19
+- **Last updated:** 2026-12-20
 - **Architecture:** Modular monolith
 
 ## 1. Goals and constraints

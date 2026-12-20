@@ -1,7 +1,7 @@
 # RepairQuote — API Contracts and Conventions
 
 - **Status:** Stages 1–6 implemented locally; quotes, revisions, acceptance, contact consent, accepted-shop access, notifications, and the expiry CLI are included; Stage 7 next
-- **Last updated:** 2026-12-19
+- **Last updated:** 2026-12-20
 - **Base path:** `/api/v1`
 - **Source of truth at implementation:** generated OpenAPI schema from FastAPI
 - **Transport:** HTTPS only in deployment; JSON except image upload/download

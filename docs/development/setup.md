@@ -1,7 +1,7 @@
 # RepairQuote — Local Setup
 
-- **Status:** Stage 5 shop onboarding and eligible-request inbox implemented locally; Stage 5 device smoke test pending
-- **Last updated:** 2026-12-18
+- **Status:** Stage 6 quotes, acceptance, notifications, and expiry CLI implemented locally and pushed to GitHub; Stage 5–6 device smoke test pending
+- **Last updated:** 2026-12-20
 - **Platforms:** macOS or Linux for development; Android app and PostgreSQL-backed API
 
 ## 1. Prerequisites
@@ -194,7 +194,19 @@ uv run python -m app.cli.manage_business demote-admin ops@example.com
 - `approve` activates `pending` or `suspended` shops and records approval metadata (`approved_at`, `approved_by_user_id`); approving an already active shop is a no-op, and a `closed` shop cannot be approved. `suspend` requires `--reason` and applies only to an active shop. `close` requires `--reason`, applies to any non-closed shop, and is terminal. `approve`/`suspend`/`close` require an active platform-admin operator account.
 - `promote-admin` and `demote-admin` are CLI/DB-only operations; there are no HTTP endpoints for changing admin status.
 - Status and admin changes emit structured `business_status_changed` / `platform_admin_changed` logs without customer data.
-- Stage 5 adds migration `0005_businesses`; `uv run alembic upgrade head` applies it. Restart the local uvicorn process after pulling Stage 5 so the new endpoints and image authorization are live.
+- Stage 5 adds migration `0005_businesses`; `uv run alembic upgrade head` applies it.
+- Stage 6 adds migration `0006_quotes` (quotes, append-only quote/request status history, notifications); `uv run alembic upgrade head` applies it. Restart the local uvicorn process after pulling Stage 6 so the quote, notification, and expiry endpoints and authorization rules are live.
+
+### Quote and request expiry job
+
+Quote and request expiry is enforced lazily on API reads/transitions and persisted by an idempotent CLI job that uses the same lifecycle layer:
+
+```bash
+cd backend
+uv run python -m app.cli.expire_quotes
+```
+
+Expected output (counts vary and may be zero): `Expired N repair requests and N estimates.` The command can be run manually or from cron/systemd. Submitted requests expire 14 days after submission and any open quotes close with history and notifications. Submitted quotes expire at their own `expires_at` (standalone quote expiry records history without a notification). Accepted requests and accepted quotes do not expire. Repair request/quote expiry persistence is CLI/API-only; there are no HTTP admin endpoints.
 
 Rules:
 
@@ -251,4 +263,4 @@ Pilot release signing is configured in Stage 7. Generate a keystore outside the 
 
 `.github/workflows/ci.yml` runs backend formatting, linting, typing, migrations, drift check, tests, and `pip-audit` against PostgreSQL 16, plus Flutter format, analyze, tests, and a debug APK build on `main`.
 
-The workflow is committed but has not run on a remote GitHub repository yet. Local checks are recorded in the [development log](development_log.md).
+The workflow is committed and `main` has been pushed to the remote GitHub repository, which has triggered CI there, but remote workflow results have not yet been confirmed. Local checks are recorded in the [development log](development_log.md); do not claim CI green until the workflow completes successfully on GitHub.

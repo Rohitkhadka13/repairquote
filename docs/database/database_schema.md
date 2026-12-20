@@ -1,7 +1,7 @@
 # RepairQuote — Database Schema and Data Rules
 
 - **Status:** Stages 1–6 implemented locally; business onboarding, repair requests, private images, quotes, append-only status history, and notifications included
-- **Last updated:** 2026-12-19
+- **Last updated:** 2026-12-20
 - **Database:** PostgreSQL 16+
 - **Migration tool:** Alembic
 

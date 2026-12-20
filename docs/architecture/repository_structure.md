@@ -1,8 +1,8 @@
 # RepairQuote — Planned Repository and Code Structure
 
-- **Status:** Stage 1 foundations implemented
-- **Last updated:** 2026-12-11
-- **Important:** The trees show the target layout. Stage 1 files exist; later-stage files are added with their features.
+- **Status:** Stages 1–6 implemented locally and pushed to GitHub; trees remain the target layout with actual Stage 6 modules noted
+- **Last updated:** 2026-12-20
+- **Important:** The trees show the target layout; feature files are added as their stages land. Quote and notification modules, shop pages, private image handling inside `repair_requests`, and the expiry CLI now exist.
 
 ## 1. Monorepo layout
 
@@ -106,7 +106,10 @@ mobile/
 backend/
 ├── app/
 │   ├── main.py
-│   ├── cli.py
+│   ├── cli/
+│   │   ├── import_catalog.py
+│   │   ├── manage_business.py
+│   │   └── expire_quotes.py
 │   ├── core/
 │   │   ├── config.py
 │   │   ├── security.py
@@ -134,9 +137,8 @@ backend/
 │   │   ├── users/
 │   │   ├── catalog/
 │   │   ├── businesses/
-│   │   ├── repair_requests/
-│   │   ├── uploads/
-│   │   ├── quotes/
+│   │   ├── repair_requests/   # includes private image upload/storage pipeline
+│   │   ├── quotes/            # includes shared expiry/lifecycle layer
 │   │   └── notifications/
 │   └── utils/
 ├── alembic/
@@ -196,7 +198,7 @@ infra/
 3. `infra/docker-compose.yml` and database role bootstrap.
 4. Alembic environment and initial baseline.
 5. `mobile/` Flutter project, theme, router, DI, secure storage skeleton.
-6. CI workflows; first remote run is pending the initial push.
+6. CI workflows; `main` is pushed to GitHub, but remote workflow results have not yet been confirmed.
 7. Update setup documentation with tested commands.
 
 ## 6. Naming
