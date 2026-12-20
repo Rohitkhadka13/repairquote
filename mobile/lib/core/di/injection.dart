@@ -13,6 +13,12 @@ import '../../features/auth/presentation/bloc/auth_bloc.dart';
 import '../../features/catalog/data/catalog_api_client.dart';
 import '../../features/catalog/data/catalog_repository_impl.dart';
 import '../../features/catalog/domain/catalog_repository.dart';
+import '../../features/notifications/data/notification_api_client.dart';
+import '../../features/notifications/data/notification_repository_impl.dart';
+import '../../features/notifications/domain/notification_repository.dart';
+import '../../features/quotes/data/quote_api_client.dart';
+import '../../features/quotes/data/quote_repository_impl.dart';
+import '../../features/quotes/domain/quote_repository.dart';
 import '../../features/requests/data/image_picker_photo_picker.dart';
 import '../../features/requests/data/request_api_client.dart';
 import '../../features/requests/data/request_repository_impl.dart';
@@ -66,6 +72,12 @@ Future<void> configureDependencies({
     client: RequestApiClient(dio: apiDio),
   );
   final shopRepository = ShopRepositoryImpl(client: ShopApiClient(dio: apiDio));
+  final quoteRepository = QuoteRepositoryImpl(
+    client: QuoteApiClient(dio: apiDio),
+  );
+  final notificationRepository = NotificationRepositoryImpl(
+    client: NotificationApiClient(dio: apiDio),
+  );
   final photoPicker = ImagePickerPhotoPicker();
 
   appLocator
@@ -78,6 +90,8 @@ Future<void> configureDependencies({
     ..registerSingleton<CatalogRepository>(catalogRepository)
     ..registerSingleton<RequestRepository>(requestRepository)
     ..registerSingleton<ShopRepository>(shopRepository)
+    ..registerSingleton<QuoteRepository>(quoteRepository)
+    ..registerSingleton<NotificationRepository>(notificationRepository)
     ..registerSingleton<PhotoPicker>(photoPicker)
     ..registerLazySingleton<AuthBloc>(
       () => AuthBloc(

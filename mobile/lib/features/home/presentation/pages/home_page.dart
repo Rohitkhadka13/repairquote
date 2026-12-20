@@ -12,6 +12,7 @@ import '../../../auth/presentation/auth_failure_messages.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_event.dart';
 import '../../../auth/presentation/widgets/auth_message_banner.dart';
+import '../../../notifications/presentation/widgets/notification_bell_button.dart';
 import '../../../requests/domain/request_models.dart';
 import '../../../requests/presentation/bloc/requests_cubit.dart';
 import '../../../requests/presentation/bloc/requests_state.dart';
@@ -97,7 +98,10 @@ class _HomePageState extends State<HomePage> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.homeTitle)),
+      appBar: AppBar(
+        title: Text(l10n.homeTitle),
+        actions: const [NotificationBellButton()],
+      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(

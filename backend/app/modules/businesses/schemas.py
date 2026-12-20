@@ -4,7 +4,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.core.phone import normalize_phone
-from app.modules.businesses.models import Business
+from app.modules.businesses.models import Business, BusinessLocation
 from app.modules.repair_requests.models import (
     REQUEST_EXPIRY,
     RepairRequest,
@@ -306,3 +306,65 @@ class ShopRequestListResponse(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class PublicBusinessResponse(BaseModel):
+    """Public-safe shop profile for a customer with a quote relationship."""
+
+    id: UUID
+    name: str
+    description: str | None
+    phone: str
+    primary_area: ShopAreaSummary | None
+    service_areas: list[ShopAreaSummary]
+    repair_categories: list[ShopCategorySummary]
+    created_at: datetime
+
+    @classmethod
+    def from_model(cls, business: Business) -> "PublicBusinessResponse":
+        primary_location: BusinessLocation | None = None
+        for location in sorted(
+            business.locations,
+            key=lambda item: (not item.is_primary, item.created_at, item.id),
+        ):
+            if location.is_primary or primary_location is None:
+                primary_location = location
+                if location.is_primary:
+                    break
+        primary_area = None
+        if primary_location is not None:
+            primary_area = ShopAreaSummary(
+                id=primary_location.area.id,
+                district_id=primary_location.area.district_id,
+                district_name=primary_location.area.district.name,
+                name=primary_location.area.name,
+            )
+        service_areas = [
+            ShopAreaSummary(
+                id=row.area.id,
+                district_id=row.area.district_id,
+                district_name=row.area.district.name,
+                name=row.area.name,
+            )
+            for row in business.service_areas
+        ]
+        service_areas.sort(key=lambda item: (item.district_name, item.name, str(item.id)))
+        categories = [
+            ShopCategorySummary(
+                id=row.repair_category.id,
+                name=row.repair_category.name,
+                slug=row.repair_category.slug,
+            )
+            for row in business.repair_categories
+        ]
+        categories.sort(key=lambda item: (item.name, str(item.id)))
+        return cls(
+            id=business.id,
+            name=business.name,
+            description=business.description,
+            phone=business.phone,
+            primary_area=primary_area,
+            service_areas=service_areas,
+            repair_categories=categories,
+            created_at=business.created_at,
+        )

@@ -122,6 +122,57 @@ class RepairRequest(Base):
         cascade="all, delete-orphan",
         order_by="RepairRequestImage.position",
     )
+    status_history: Mapped[list["RepairRequestStatusHistory"]] = relationship(
+        back_populates="request",
+        cascade="all, delete-orphan",
+        order_by="RepairRequestStatusHistory.created_at",
+    )
+
+
+class RepairRequestStatusHistory(Base):
+    __tablename__ = "repair_request_status_history"
+    __table_args__ = (
+        CheckConstraint(
+            "from_status IS NULL OR from_status IN "
+            "('draft', 'submitted', 'accepted', 'cancelled', 'expired')",
+            name="from_status_valid",
+        ),
+        CheckConstraint(
+            "to_status IN ('draft', 'submitted', 'accepted', 'cancelled', 'expired')",
+            name="to_status_valid",
+        ),
+        CheckConstraint(
+            "reason IS NULL OR (btrim(reason) <> '' AND char_length(reason) <= 500)",
+            name="reason_valid",
+        ),
+        Index("ix_request_status_history_request_created", "request_id", "created_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    request_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("repair_requests.id", ondelete="CASCADE"),
+    )
+    from_status: Mapped[str | None] = mapped_column(String(16))
+    to_status: Mapped[str] = mapped_column(String(16))
+    actor_user_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+    )
+    reason: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utc_now,
+        server_default=text("now()"),
+    )
+
+    request: Mapped[RepairRequest] = relationship(back_populates="status_history")
+    actor: Mapped[User | None] = relationship()
 
 
 class RepairRequestImage(Base):

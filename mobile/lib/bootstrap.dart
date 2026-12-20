@@ -6,6 +6,8 @@ import 'core/di/injection.dart';
 import 'features/auth/presentation/bloc/auth_bloc.dart';
 import 'features/auth/presentation/bloc/auth_event.dart';
 import 'features/catalog/domain/catalog_repository.dart';
+import 'features/notifications/domain/notification_repository.dart';
+import 'features/quotes/domain/quote_repository.dart';
 import 'features/requests/domain/request_repository.dart';
 import 'features/shop/domain/shop_repository.dart';
 
@@ -25,6 +27,8 @@ Future<void> bootstrap() async {
       catalogRepository: appLocator<CatalogRepository>(),
       requestRepository: appLocator<RequestRepository>(),
       shopRepository: appLocator<ShopRepository>(),
+      quoteRepository: appLocator<QuoteRepository>(),
+      notificationRepository: appLocator<NotificationRepository>(),
       photoPicker: appLocator<PhotoPicker>(),
     ),
   );

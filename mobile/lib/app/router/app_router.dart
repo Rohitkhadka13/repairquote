@@ -13,6 +13,18 @@ import '../../features/auth/presentation/pages/welcome_page.dart';
 import '../../features/catalog/domain/catalog_repository.dart';
 import '../../features/catalog/presentation/bloc/catalog_cubit.dart';
 import '../../features/home/presentation/pages/home_page.dart';
+import '../../features/notifications/presentation/pages/notifications_page.dart';
+import '../../features/quotes/domain/quote_repository.dart';
+import '../../features/quotes/presentation/bloc/quote_detail_cubit.dart';
+import '../../features/quotes/presentation/bloc/request_quotes_cubit.dart';
+import '../../features/quotes/presentation/bloc/shop_quote_detail_cubit.dart';
+import '../../features/quotes/presentation/bloc/shop_quote_form_cubit.dart';
+import '../../features/quotes/presentation/bloc/shop_quotes_cubit.dart';
+import '../../features/quotes/presentation/pages/quote_detail_page.dart';
+import '../../features/quotes/presentation/pages/request_quotes_page.dart';
+import '../../features/quotes/presentation/pages/shop_quote_detail_page.dart';
+import '../../features/quotes/presentation/pages/shop_quote_form_page.dart';
+import '../../features/quotes/presentation/pages/shop_quotes_page.dart';
 import '../../features/requests/domain/request_repository.dart';
 import '../../features/requests/presentation/bloc/request_detail_cubit.dart';
 import '../../features/requests/presentation/bloc/request_wizard_cubit.dart';
@@ -37,10 +49,17 @@ abstract final class RoutePaths {
   static const String home = '/home';
   static const String requests = '/requests';
   static const String requestNew = '/requests/new';
+  static const String requestQuotes = '/requests/:id/quotes';
   static const String requestDetail = '/requests/:id';
+  static const String quoteDetail = '/quotes/:id';
+  static const String notifications = '/notifications';
   static const String shop = '/shop';
   static const String shopEdit = '/shop/edit';
   static const String shopInbox = '/shop/inbox';
+  static const String shopQuotes = '/shop/quotes';
+  static const String shopQuoteDetail = '/shop/quotes/:id';
+  static const String shopQuoteRevise = '/shop/quotes/:id/revise';
+  static const String shopQuoteNew = '/shop/requests/:id/quote';
   static const String shopRequestDetail = '/shop/requests/:id';
 }
 
@@ -52,10 +71,17 @@ abstract final class RouteNames {
   static const String home = 'home';
   static const String requests = 'requests';
   static const String requestNew = 'requestNew';
+  static const String requestQuotes = 'requestQuotes';
   static const String requestDetail = 'requestDetail';
+  static const String quoteDetail = 'quoteDetail';
+  static const String notifications = 'notifications';
   static const String shop = 'shop';
   static const String shopEdit = 'shopEdit';
   static const String shopInbox = 'shopInbox';
+  static const String shopQuotes = 'shopQuotes';
+  static const String shopQuoteDetail = 'shopQuoteDetail';
+  static const String shopQuoteRevise = 'shopQuoteRevise';
+  static const String shopQuoteNew = 'shopQuoteNew';
   static const String shopRequestDetail = 'shopRequestDetail';
 }
 
@@ -64,6 +90,7 @@ GoRouter createAppRouter({
   required CatalogRepository catalogRepository,
   required RequestRepository requestRepository,
   required ShopRepository shopRepository,
+  required QuoteRepository quoteRepository,
   required PhotoPicker photoPicker,
 }) {
   return GoRouter(
@@ -79,6 +106,8 @@ GoRouter createAppRouter({
           location == RoutePaths.home ||
           location == RoutePaths.requests ||
           location.startsWith('${RoutePaths.requests}/') ||
+          location == RoutePaths.notifications ||
+          location.startsWith('/quotes/') ||
           location == RoutePaths.shop ||
           location.startsWith('${RoutePaths.shop}/');
 
@@ -151,6 +180,17 @@ GoRouter createAppRouter({
         ),
       ),
       GoRoute(
+        path: RoutePaths.requestQuotes,
+        name: RouteNames.requestQuotes,
+        builder: (context, state) {
+          final requestId = state.pathParameters['id'] ?? '';
+          return BlocProvider<RequestQuotesCubit>(
+            create: (_) => RequestQuotesCubit(repository: quoteRepository),
+            child: RequestQuotesPage(requestId: requestId),
+          );
+        },
+      ),
+      GoRoute(
         path: RoutePaths.requestDetail,
         name: RouteNames.requestDetail,
         builder: (context, state) {
@@ -160,9 +200,26 @@ GoRouter createAppRouter({
             child: RequestDetailPage(
               requestId: requestId,
               repository: requestRepository,
+              quoteRepository: quoteRepository,
             ),
           );
         },
+      ),
+      GoRoute(
+        path: RoutePaths.quoteDetail,
+        name: RouteNames.quoteDetail,
+        builder: (context, state) {
+          final quoteId = state.pathParameters['id'] ?? '';
+          return BlocProvider<QuoteDetailCubit>(
+            create: (_) => QuoteDetailCubit(repository: quoteRepository),
+            child: QuoteDetailPage(quoteId: quoteId),
+          );
+        },
+      ),
+      GoRoute(
+        path: RoutePaths.notifications,
+        name: RouteNames.notifications,
+        builder: (context, state) => const NotificationsPage(),
       ),
       GoRoute(
         path: RoutePaths.requests,
@@ -190,15 +247,68 @@ GoRouter createAppRouter({
         ),
       ),
       GoRoute(
+        path: RoutePaths.shopQuotes,
+        name: RouteNames.shopQuotes,
+        builder: (context, state) => BlocProvider<ShopQuotesCubit>(
+          create: (_) => ShopQuotesCubit(repository: quoteRepository),
+          child: const ShopQuotesPage(),
+        ),
+      ),
+      GoRoute(
+        path: RoutePaths.shopQuoteRevise,
+        name: RouteNames.shopQuoteRevise,
+        builder: (context, state) {
+          final quoteId = state.pathParameters['id'] ?? '';
+          return BlocProvider<ShopQuoteFormCubit>(
+            create: (_) => ShopQuoteFormCubit(repository: quoteRepository),
+            child: ShopQuoteFormPage.revise(
+              quoteId: quoteId,
+              shopRepository: shopRepository,
+              quoteRepository: quoteRepository,
+            ),
+          );
+        },
+      ),
+      GoRoute(
+        path: RoutePaths.shopQuoteDetail,
+        name: RouteNames.shopQuoteDetail,
+        builder: (context, state) {
+          final quoteId = state.pathParameters['id'] ?? '';
+          return BlocProvider<ShopQuoteDetailCubit>(
+            create: (_) => ShopQuoteDetailCubit(repository: quoteRepository),
+            child: ShopQuoteDetailPage(quoteId: quoteId),
+          );
+        },
+      ),
+      GoRoute(
+        path: RoutePaths.shopQuoteNew,
+        name: RouteNames.shopQuoteNew,
+        builder: (context, state) {
+          final requestId = state.pathParameters['id'] ?? '';
+          return BlocProvider<ShopQuoteFormCubit>(
+            create: (_) => ShopQuoteFormCubit(repository: quoteRepository),
+            child: ShopQuoteFormPage.create(
+              requestId: requestId,
+              shopRepository: shopRepository,
+              quoteRepository: quoteRepository,
+            ),
+          );
+        },
+      ),
+      GoRoute(
         path: RoutePaths.shopRequestDetail,
         name: RouteNames.shopRequestDetail,
         builder: (context, state) {
           final requestId = state.pathParameters['id'] ?? '';
           return BlocProvider<ShopRequestDetailCubit>(
-            create: (_) => ShopRequestDetailCubit(repository: shopRepository),
+            create: (_) => ShopRequestDetailCubit(
+              repository: shopRepository,
+              quoteRepository: quoteRepository,
+            ),
             child: ShopRequestDetailPage(
               requestId: requestId,
               repository: shopRepository,
+              quoteRepository: quoteRepository,
             ),
           );
         },

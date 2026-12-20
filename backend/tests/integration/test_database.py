@@ -27,3 +27,52 @@ def test_runtime_role_cannot_create_schema_objects(test_settings: Settings) -> N
             connection.rollback()
     finally:
         engine.dispose()
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    "table",
+    ("quote_status_history", "repair_request_status_history"),
+)
+def test_status_history_tables_are_append_only_for_runtime_role(
+    test_settings: Settings,
+    table: str,
+) -> None:
+    engine = create_database_engine(test_settings)
+    try:
+        with engine.connect() as connection:
+            for privilege in ("SELECT", "INSERT"):
+                assert (
+                    connection.execute(
+                        text("SELECT has_table_privilege(current_user, :table, :priv)"),
+                        {"table": table, "priv": privilege},
+                    ).scalar_one()
+                    is True
+                )
+            for privilege in ("UPDATE", "DELETE", "TRUNCATE"):
+                assert (
+                    connection.execute(
+                        text("SELECT has_table_privilege(current_user, :table, :priv)"),
+                        {"table": table, "priv": privilege},
+                    ).scalar_one()
+                    is False
+                )
+            statements = (
+                (
+                    "UPDATE quote_status_history SET reason = 'tampered'",
+                    "DELETE FROM quote_status_history",
+                    "TRUNCATE TABLE quote_status_history",
+                )
+                if table == "quote_status_history"
+                else (
+                    "UPDATE repair_request_status_history SET reason = 'tampered'",
+                    "DELETE FROM repair_request_status_history",
+                    "TRUNCATE TABLE repair_request_status_history",
+                )
+            )
+            for statement in statements:
+                with pytest.raises(Exception, match="permission denied"):
+                    connection.execute(text(statement))
+                connection.rollback()
+    finally:
+        engine.dispose()

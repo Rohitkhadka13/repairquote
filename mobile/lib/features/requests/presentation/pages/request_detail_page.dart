@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../quotes/domain/quote_repository.dart';
+import '../../../quotes/presentation/widgets/request_quotes_entry.dart';
 import '../../domain/request_failure.dart';
 import '../../domain/request_models.dart';
 import '../../domain/request_repository.dart';
@@ -23,10 +25,12 @@ class RequestDetailPage extends StatefulWidget {
     super.key,
     required this.requestId,
     required this.repository,
+    required this.quoteRepository,
   });
 
   final String requestId;
   final RequestRepository repository;
+  final QuoteRepository quoteRepository;
 
   @override
   State<RequestDetailPage> createState() => _RequestDetailPageState();
@@ -117,6 +121,7 @@ class _RequestDetailPageState extends State<RequestDetailPage> {
               RequestDetailStatus.ready => _DetailBody(
                 request: state.request!,
                 repository: widget.repository,
+                quoteRepository: widget.quoteRepository,
                 isCancelling: state.isCancelling,
                 failure: state.failure,
                 onEdit: () => unawaited(_edit(state.request!)),
@@ -134,6 +139,7 @@ class _DetailBody extends StatelessWidget {
   const _DetailBody({
     required this.request,
     required this.repository,
+    required this.quoteRepository,
     required this.isCancelling,
     required this.failure,
     required this.onEdit,
@@ -142,6 +148,7 @@ class _DetailBody extends StatelessWidget {
 
   final RepairRequest request;
   final RequestRepository repository;
+  final QuoteRepository quoteRepository;
   final bool isCancelling;
   final RequestFailure? failure;
   final VoidCallback onEdit;
@@ -261,6 +268,15 @@ class _DetailBody extends StatelessWidget {
           _PhotoGrid(images: request.images, repository: repository),
         const SizedBox(height: AppSpacing.lg),
         _StatusNote(request: request),
+        if (status == RepairRequestStatus.submitted ||
+            status == RepairRequestStatus.accepted) ...[
+          const SizedBox(height: AppSpacing.lg),
+          RequestQuotesEntry(
+            requestId: request.id,
+            requestStatus: status,
+            quoteRepository: quoteRepository,
+          ),
+        ],
         const SizedBox(height: AppSpacing.lg),
         if (status == RepairRequestStatus.draft)
           FilledButton(

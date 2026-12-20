@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../notifications/presentation/widgets/notification_bell_button.dart';
 import '../../domain/request_models.dart';
 import '../bloc/requests_cubit.dart';
 import '../bloc/requests_state.dart';
@@ -57,6 +58,7 @@ class _RequestsPageState extends State<RequestsPage> {
       appBar: AppBar(
         title: Text(l10n.requestsTitle),
         actions: [
+          const NotificationBellButton(),
           IconButton(
             key: const ValueKey('requests-new'),
             tooltip: l10n.requestsNew,

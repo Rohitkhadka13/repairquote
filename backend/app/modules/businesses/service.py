@@ -1,9 +1,7 @@
 import logging
-from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import func, select, update
-from sqlalchemy.engine import CursorResult
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
@@ -11,6 +9,8 @@ from app.core.clock import utc_now
 from app.core.errors import AppError
 from app.core.problem_details import ProblemFieldError
 from app.modules.businesses.eligibility import (
+    BUSINESS_LOAD_OPTIONS,
+    accepted_quote_business_id,
     eligible_request_filters,
     owned_business_for_user,
 )
@@ -26,8 +26,9 @@ from app.modules.businesses.models import (
 )
 from app.modules.businesses.schemas import BusinessCreateRequest, BusinessUpdateRequest
 from app.modules.catalog.models import Area, DeviceModel, District, RepairCategory
+from app.modules.quotes.lifecycle import expire_overdue_requests
+from app.modules.quotes.models import Quote
 from app.modules.repair_requests.models import (
-    REQUEST_EXPIRY,
     RepairRequest,
     RepairRequestStatus,
 )
@@ -182,6 +183,25 @@ class BusinessService:
     def get_owned(self, user: User) -> Business:
         return self._get_owned(user.id)
 
+    def get_public_profile(self, user: User, business_id: UUID) -> Business:
+        has_quote = self._session.scalar(
+            select(Quote.id)
+            .join(RepairRequest, RepairRequest.id == Quote.repair_request_id)
+            .where(
+                Quote.business_id == business_id,
+                RepairRequest.consumer_user_id == user.id,
+            )
+            .limit(1)
+        )
+        if has_quote is None:
+            raise _not_found("No shop profile was found.")
+        business = self._session.scalar(
+            select(Business).where(Business.id == business_id).options(*BUSINESS_LOAD_OPTIONS)
+        )
+        if business is None:  # pragma: no cover - quote FK guarantees it exists
+            raise _not_found("No shop profile was found.")
+        return business
+
     def update(self, user: User, data: BusinessUpdateRequest) -> Business:
         business = owned_business_for_user(self._session, user.id, for_update=True)
         if business is None:
@@ -278,7 +298,7 @@ class BusinessService:
         offset: int,
     ) -> tuple[list[RepairRequest], int]:
         business = self._require_active_business(user)
-        self._expire_overdue_requests()
+        expire_overdue_requests(self._session)
         now = utc_now()
         filters = eligible_request_filters(business, now=now)
         total = int(
@@ -297,17 +317,25 @@ class BusinessService:
 
     def get_inbox_request(self, user: User, request_id: UUID) -> RepairRequest:
         business = self._require_active_business(user)
-        self._expire_overdue_requests(request_id=request_id)
+        expire_overdue_requests(self._session, request_id=request_id)
         now = utc_now()
-        local_request_id: UUID | None = request_id
         request = self._session.scalar(
             select(RepairRequest)
             .where(
-                RepairRequest.id == local_request_id,
+                RepairRequest.id == request_id,
                 *eligible_request_filters(business, now=now),
             )
             .options(*_SHOP_REQUEST_LOAD_OPTIONS)
         )
+        if request is None and accepted_quote_business_id(self._session, request_id) == business.id:
+            request = self._session.scalar(
+                select(RepairRequest)
+                .where(
+                    RepairRequest.id == request_id,
+                    RepairRequest.status == RepairRequestStatus.accepted.value,
+                )
+                .options(*_SHOP_REQUEST_LOAD_OPTIONS)
+            )
         if request is None:
             raise _not_found("The requested repair request was not found.")
         return request
@@ -401,32 +429,6 @@ class BusinessService:
                 "invalid",
                 "Select active repair categories.",
             )
-
-    def _expire_overdue_requests(self, *, request_id: UUID | None = None) -> None:
-        now = utc_now()
-        cutoff = now - REQUEST_EXPIRY
-        filters: list[Any] = [
-            RepairRequest.status == RepairRequestStatus.submitted.value,
-            RepairRequest.submitted_at.is_not(None),
-            RepairRequest.submitted_at <= cutoff,
-        ]
-        if request_id is not None:
-            filters.append(RepairRequest.id == request_id)
-        result = cast(
-            CursorResult[Any],
-            self._session.execute(
-                update(RepairRequest)
-                .where(*filters)
-                .values(
-                    status=RepairRequestStatus.expired.value,
-                    expired_at=now,
-                    updated_at=now,
-                )
-                .execution_options(synchronize_session=False)
-            ),
-        )
-        if result.rowcount:
-            self._session.commit()
 
 
 class BusinessAdministrationService:

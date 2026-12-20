@@ -6,6 +6,9 @@ from fastapi.responses import FileResponse
 
 from app.core.errors import AppError
 from app.modules.auth.dependencies import get_current_user
+from app.modules.quotes.dependencies import get_quote_service
+from app.modules.quotes.schemas import CustomerQuoteListResponse, CustomerQuoteResponse
+from app.modules.quotes.service import QuoteService
 from app.modules.repair_requests.dependencies import (
     get_repair_request_service,
     user_rate_limit,
@@ -76,6 +79,28 @@ def get_repair_request(
 ) -> RepairRequestResponse:
     request = service.get_owned(user, request_id)
     return RepairRequestResponse.from_model(request)
+
+
+@router.get("/{request_id}/quotes", response_model=CustomerQuoteListResponse)
+def list_request_quotes(
+    request_id: UUID,
+    limit: Limit = 20,
+    offset: Offset = 0,
+    user: User = Depends(get_current_user),
+    service: QuoteService = Depends(get_quote_service),
+) -> CustomerQuoteListResponse:
+    items, total = service.list_for_request(
+        user,
+        request_id,
+        limit=limit,
+        offset=offset,
+    )
+    return CustomerQuoteListResponse(
+        items=[CustomerQuoteResponse.from_model(item) for item in items],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.patch("/{request_id}", response_model=RepairRequestResponse)

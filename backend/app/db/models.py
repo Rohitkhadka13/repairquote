@@ -18,10 +18,18 @@ from app.modules.catalog.models import (
     District,
     RepairCategory,
 )
+from app.modules.notifications.models import Notification, NotificationType
+from app.modules.quotes.models import (
+    PartQuality,
+    Quote,
+    QuoteStatus,
+    QuoteStatusHistory,
+)
 from app.modules.repair_requests.models import (
     RepairRequest,
     RepairRequestImage,
     RepairRequestStatus,
+    RepairRequestStatusHistory,
 )
 from app.modules.users.models import RefreshToken, User
 
@@ -39,10 +47,17 @@ __all__ = [
     "DeviceBrand",
     "DeviceModel",
     "District",
+    "Notification",
+    "NotificationType",
+    "PartQuality",
+    "Quote",
+    "QuoteStatus",
+    "QuoteStatusHistory",
     "RefreshToken",
     "RepairCategory",
     "RepairRequest",
     "RepairRequestImage",
     "RepairRequestStatus",
+    "RepairRequestStatusHistory",
     "User",
 ]

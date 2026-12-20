@@ -1,17 +1,25 @@
 import logging
-from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import func, select, update
-from sqlalchemy.engine import CursorResult
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.clock import utc_now
 from app.core.errors import AppError
 from app.core.problem_details import ProblemFieldError
-from app.modules.businesses.eligibility import is_eligible_for_shop
+from app.modules.businesses.eligibility import (
+    is_accepted_shop_for_request,
+    is_eligible_for_shop,
+)
 from app.modules.catalog.models import Area, DeviceBrand, DeviceModel, RepairCategory
+from app.modules.notifications.models import NotificationType
+from app.modules.quotes.lifecycle import (
+    close_submitted_quotes,
+    expire_overdue_requests,
+    expire_request,
+    record_request_status,
+)
 from app.modules.repair_requests.images import (
     ImageValidationError,
     PrivateImageStorage,
@@ -105,6 +113,14 @@ class RepairRequestService:
         )
         self._session.add(request)
         try:
+            self._session.flush()
+            record_request_status(
+                self._session,
+                request,
+                from_status=None,
+                to_status=RepairRequestStatus.draft.value,
+                actor_user_id=user.id,
+            )
             self._session.commit()
         except IntegrityError:
             # A concurrent retry with the same client UUID won the insert.
@@ -127,7 +143,7 @@ class RepairRequestService:
         limit: int,
         offset: int,
     ) -> tuple[list[RepairRequest], int]:
-        self._expire_due(user.id)
+        expire_overdue_requests(self._session, consumer_user_id=user.id)
 
         filters = [RepairRequest.consumer_user_id == user.id]
         if status is not None:
@@ -148,7 +164,11 @@ class RepairRequestService:
         return list(items), total
 
     def get_owned(self, user: User, request_id: UUID) -> RepairRequest:
-        self._expire_due(user.id, request_id=request_id)
+        expire_overdue_requests(
+            self._session,
+            consumer_user_id=user.id,
+            request_id=request_id,
+        )
         request = self._load_owned(user.id, request_id)
         if request is None:
             raise _not_found()
@@ -224,6 +244,14 @@ class RepairRequestService:
         request.status = RepairRequestStatus.submitted.value
         request.submitted_at = now
         request.updated_at = now
+        record_request_status(
+            self._session,
+            request,
+            from_status=RepairRequestStatus.draft.value,
+            to_status=RepairRequestStatus.submitted.value,
+            actor_user_id=user.id,
+            created_at=now,
+        )
         self._session.commit()
         return self.get_owned(user, request_id)
 
@@ -244,9 +272,28 @@ class RepairRequestService:
             raise _state_conflict("This request has expired.")
 
         now = utc_now()
+        previous_status = request.status
         request.status = RepairRequestStatus.cancelled.value
         request.cancelled_at = now
         request.updated_at = now
+        record_request_status(
+            self._session,
+            request,
+            from_status=previous_status,
+            to_status=RepairRequestStatus.cancelled.value,
+            actor_user_id=user.id,
+            reason="Cancelled by the customer.",
+            created_at=now,
+        )
+        if previous_status == RepairRequestStatus.submitted.value:
+            close_submitted_quotes(
+                self._session,
+                request.id,
+                reason="The customer cancelled the repair request.",
+                notify_type=NotificationType.request_cancelled,
+                notification_title="Request cancelled",
+                notification_body="The customer cancelled the repair request.",
+            )
         self._session.commit()
         return self.get_owned(user, request_id)
 
@@ -331,9 +378,12 @@ class RepairRequestService:
             )
 
     def get_image(self, user: User, request_id: UUID, image_id: UUID) -> RepairRequestImage:
-        self._expire_due(user.id, request_id=request_id)
+        expire_overdue_requests(self._session, request_id=request_id)
         request = self._load_owned(user.id, request_id)
-        if request is None and not is_eligible_for_shop(self._session, user.id, request_id):
+        if request is None and not (
+            is_eligible_for_shop(self._session, user.id, request_id)
+            or is_accepted_shop_for_request(self._session, user.id, request_id)
+        ):
             raise _not_found()
         image = self._session.scalar(
             select(RepairRequestImage).where(
@@ -387,42 +437,13 @@ class RepairRequestService:
             ).all()
         )
 
-    def _expire_due(self, user_id: UUID, *, request_id: UUID | None = None) -> None:
-        cutoff = utc_now() - REQUEST_EXPIRY
-        filters = [
-            RepairRequest.consumer_user_id == user_id,
-            RepairRequest.status == RepairRequestStatus.submitted.value,
-            RepairRequest.submitted_at.is_not(None),
-            RepairRequest.submitted_at <= cutoff,
-        ]
-        if request_id is not None:
-            filters.append(RepairRequest.id == request_id)
-        result = cast(
-            CursorResult[Any],
-            self._session.execute(
-                update(RepairRequest)
-                .where(*filters)
-                .values(
-                    status=RepairRequestStatus.expired.value,
-                    expired_at=utc_now(),
-                    updated_at=utc_now(),
-                )
-                .execution_options(synchronize_session=False)
-            ),
-        )
-        if result.rowcount:
-            self._session.commit()
-
-    @staticmethod
-    def _expire_if_due(request: RepairRequest) -> bool:
+    def _expire_if_due(self, request: RepairRequest) -> bool:
         if (
             request.status == RepairRequestStatus.submitted.value
             and request.submitted_at is not None
             and request.submitted_at <= utc_now() - REQUEST_EXPIRY
         ):
-            request.status = RepairRequestStatus.expired.value
-            request.expired_at = utc_now()
-            request.updated_at = utc_now()
+            expire_request(self._session, request)
             return True
         return False
 

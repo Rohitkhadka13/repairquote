@@ -8,6 +8,7 @@ import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../catalog/domain/catalog_repository.dart';
+import '../../../notifications/presentation/widgets/notification_bell_button.dart';
 import '../../domain/shop_models.dart';
 import '../bloc/shop_cubit.dart';
 import '../bloc/shop_form_cubit.dart';
@@ -56,6 +57,10 @@ class _ShopPageState extends State<ShopPage> {
     await context.push(RoutePaths.shopInbox);
   }
 
+  Future<void> _openQuotes() async {
+    await context.push(RoutePaths.shopQuotes);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -63,7 +68,10 @@ class _ShopPageState extends State<ShopPage> {
     final cubit = context.read<ShopCubit>();
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.shopTitle)),
+      appBar: AppBar(
+        title: Text(l10n.shopTitle),
+        actions: const [NotificationBellButton()],
+      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -116,6 +124,7 @@ class _ShopPageState extends State<ShopPage> {
       onRefresh: () => cubit.load(refresh: true),
       onEdit: () => unawaited(_openEdit()),
       onInbox: () => unawaited(_openInbox()),
+      onQuotes: () => unawaited(_openQuotes()),
     );
   }
 }
@@ -196,6 +205,7 @@ class _ShopDashboard extends StatelessWidget {
     required this.onRefresh,
     required this.onEdit,
     required this.onInbox,
+    required this.onQuotes,
   });
 
   final ShopState state;
@@ -203,6 +213,7 @@ class _ShopDashboard extends StatelessWidget {
   final Future<void> Function() onRefresh;
   final VoidCallback onEdit;
   final VoidCallback onInbox;
+  final VoidCallback onQuotes;
 
   @override
   Widget build(BuildContext context) {
@@ -245,6 +256,12 @@ class _ShopDashboard extends StatelessWidget {
               key: const ValueKey('shop-open-inbox'),
               onPressed: onInbox,
               child: Text(l10n.shopOpenInbox),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            OutlinedButton(
+              key: const ValueKey('shop-open-quotes'),
+              onPressed: onQuotes,
+              child: Text(l10n.shopOpenQuotes),
             ),
             const SizedBox(height: AppSpacing.sm),
             OutlinedButton(

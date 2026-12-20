@@ -9,6 +9,8 @@ import 'package:repairquote/features/auth/presentation/bloc/auth_event.dart';
 import '../support/auth_app_harness.dart';
 import '../support/auth_test_data.dart';
 import '../support/catalog_test_data.dart';
+import '../support/notification_test_data.dart';
+import '../support/quote_test_data.dart';
 import '../support/request_test_data.dart';
 import '../support/shop_test_data.dart';
 
@@ -33,12 +35,15 @@ void main() {
     final catalog = FakeCatalogRepository();
     final requests = FakeRequestRepository();
     final shop = FakeShopRepository();
+    final quotes = FakeQuoteRepository();
+    final notifications = FakeNotificationRepository();
     final picker = FakePhotoPicker();
     final router = createAppRouter(
       authBloc: bloc,
       catalogRepository: catalog,
       requestRepository: requests,
       shopRepository: shop,
+      quoteRepository: quotes,
       photoPicker: picker,
     );
 
@@ -52,6 +57,8 @@ void main() {
         catalogRepository: catalog,
         requestRepository: requests,
         shopRepository: shop,
+        quoteRepository: quotes,
+        notificationRepository: notifications,
         photoPicker: picker,
         router: router,
       ),
@@ -74,12 +81,15 @@ void main() {
     final catalog = FakeCatalogRepository();
     final requests = FakeRequestRepository();
     final shop = FakeShopRepository();
+    final quotes = FakeQuoteRepository();
+    final notifications = FakeNotificationRepository();
     final picker = FakePhotoPicker();
     final router = createAppRouter(
       authBloc: bloc,
       catalogRepository: catalog,
       requestRepository: requests,
       shopRepository: shop,
+      quoteRepository: quotes,
       photoPicker: picker,
     );
 
@@ -93,6 +103,8 @@ void main() {
         catalogRepository: catalog,
         requestRepository: requests,
         shopRepository: shop,
+        quoteRepository: quotes,
+        notificationRepository: notifications,
         photoPicker: picker,
         router: router,
       ),
@@ -115,12 +127,15 @@ void main() {
     final catalog = FakeCatalogRepository();
     final requests = FakeRequestRepository();
     final shop = FakeShopRepository();
+    final quotes = FakeQuoteRepository();
+    final notifications = FakeNotificationRepository();
     final picker = FakePhotoPicker();
     final router = createAppRouter(
       authBloc: bloc,
       catalogRepository: catalog,
       requestRepository: requests,
       shopRepository: shop,
+      quoteRepository: quotes,
       photoPicker: picker,
     );
 
@@ -134,6 +149,8 @@ void main() {
         catalogRepository: catalog,
         requestRepository: requests,
         shopRepository: shop,
+        quoteRepository: quotes,
+        notificationRepository: notifications,
         photoPicker: picker,
         router: router,
       ),

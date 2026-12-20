@@ -255,7 +255,7 @@
   "requestDetailPrivateNote": "Only you can see this request and its photos. Eligible approved shops see repair details and photos, never your name or phone.",
   "requestDetailDraftNote": "This draft is private. Submit it when you are ready.",
   "requestDetailSubmittedNote": "Your request is open. Approved shops that match your area and repair category can see the details and photos, but never your name or phone.",
-  "requestDetailAcceptedNote": "This request was accepted. Shop contact details arrive in a later build.",
+  "requestDetailAcceptedNote": "This request was accepted. Review the accepted estimate and the shop's contact details in Estimates.",
   "requestDetailStatusLabel": "Status",
   "requestDetailDeviceLabel": "Device",
   "requestDetailProblemLabel": "Problem",
@@ -472,5 +472,373 @@
   "shopRequestDetailNotFoundTitle": "Request no longer available",
   "shopRequestDetailNotFoundBody": "This request may be closed, expired, outside your service areas or categories, or not available to your shop.",
   "shopRequestDetailBackToInbox": "Back to inbox",
-  "shopRequestDetailNoQuotesNote": "Submitting estimates is not available yet. You can review matching requests here."
+  "shopRequestDetailNoQuotesNote": "Submit one current estimate for this request. Customer identity and contact stay hidden until the customer accepts and consents to share.",
+  "requestDetailCompareQuotes": "Compare estimates",
+  "requestDetailAcceptedQuotes": "View accepted estimate",
+  "quoteStatusSubmitted": "Submitted",
+  "quoteStatusAccepted": "Accepted",
+  "quoteStatusDeclined": "Declined",
+  "quoteStatusWithdrawn": "Withdrawn",
+  "quoteStatusExpired": "Expired",
+  "quoteStatusSuperseded": "Superseded",
+  "quoteStatusClosed": "Closed",
+  "partQualityOriginalServicePack": "Original service pack",
+  "partQualityRefurbished": "Refurbished",
+  "partQualityAftermarket": "Aftermarket",
+  "partQualityCompatible": "Compatible",
+  "partQualityUnspecified": "Not specified",
+  "quoteActorCustomer": "Customer",
+  "quoteActorShop": "Shop",
+  "quoteActorSystem": "System",
+  "quoteNetworkError": "Could not reach RepairQuote. Check your connection and try again.",
+  "quoteRateLimited": "Too many estimate actions. Wait a moment and try again.",
+  "quoteValidationError": "Check the estimate details and try again.",
+  "quoteConsentPhoneError": "Add a phone number to your account before sharing it, or accept without sharing.",
+  "quoteNotAcceptableError": "This estimate can no longer be changed. Refresh to see the current state.",
+  "quoteForbiddenError": "Your shop cannot do that right now.",
+  "quoteConflictError": "This estimate can no longer be changed. Refresh and try again.",
+  "quoteNotFoundError": "This estimate is not available.",
+  "quoteServerError": "RepairQuote is temporarily unavailable. Try again shortly.",
+  "quoteUnknownError": "Something went wrong. Try again.",
+  "quoteRetry": "Try again",
+  "notificationsNetworkError": "Could not reach RepairQuote. Check your connection and try again.",
+  "notificationsRateLimited": "Too many requests. Wait a moment and try again.",
+  "notificationsNotFoundError": "This notification is no longer available.",
+  "notificationsServerError": "RepairQuote is temporarily unavailable. Try again shortly.",
+  "notificationsUnknownError": "Something went wrong. Try again.",
+  "requestQuotesTitle": "Estimates",
+  "requestQuotesLoading": "Loading estimates...",
+  "requestQuotesLoadFailedTitle": "Estimates unavailable",
+  "requestQuotesEmptyTitle": "No estimates yet",
+  "requestQuotesEmptyBody": "Approved shops that match your request can send an estimate. You will get a notification when one arrives.",
+  "requestQuotesSortLabel": "Sort estimates",
+  "requestQuotesSortNewest": "Newest",
+  "requestQuotesSortLowest": "Lowest total",
+  "requestQuotesSortFastest": "Fastest",
+  "requestQuotesSortExpiry": "Expiring soon",
+  "requestQuotesPrivateNote": "Only you can see these estimates. Shops cannot see each other's prices.",
+  "requestQuotesPendingRevisionBadge": "Revision {number} awaiting your approval",
+  "@requestQuotesPendingRevisionBadge": {
+    "description": "Badge on a pending quote revision in the comparison list.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "requestQuotesAcceptedBadge": "Accepted",
+  "requestQuotesRevisionOf": "Revision of estimate #{number} ({amount})",
+  "@requestQuotesRevisionOf": {
+    "description": "Line showing which estimate a revision replaces.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "requestQuotesExpires": "Expires {date}",
+  "@requestQuotesExpires": {
+    "description": "Quote expiry date in comparison cards.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "requestQuotesLimited": "Showing your latest 50 estimates.",
+  "requestQuotesCompareTotal": "Total",
+  "requestQuotesLabour": "Labour",
+  "requestQuotesParts": "Parts",
+  "requestQuotesDays": "Time",
+  "requestQuotesWarranty": "Warranty",
+  "quoteDetailTitle": "Estimate",
+  "quoteDetailLoading": "Loading estimate...",
+  "quoteDetailLoadFailedTitle": "Estimate unavailable",
+  "quoteDetailBusinessLabel": "Shop",
+  "quoteDetailAreaLabel": "Area",
+  "quoteDetailShopPhoneLabel": "Shop phone",
+  "quoteDetailTotalLabel": "Total estimate",
+  "quoteDetailLabourLabel": "Labour",
+  "quoteDetailPartsLabel": "Parts",
+  "quoteDetailQualityLabel": "Part quality",
+  "quoteDetailDaysLabel": "Estimated time",
+  "quoteDetailExpiryLabel": "Valid until",
+  "quoteDetailWarrantyLabel": "Warranty",
+  "quoteDetailNotesLabel": "Shop notes",
+  "quoteDetailConditionsLabel": "Conditions",
+  "quoteDetailRevisionReasonLabel": "Revision reason",
+  "quoteDetailSupersedesLabel": "Replaces",
+  "quoteDetailHistoryTitle": "History",
+  "quoteDetailBusinessProfileTitle": "About this shop",
+  "quoteDetailBusinessDescriptionLabel": "Description",
+  "quoteDetailServiceAreasLabel": "Service areas",
+  "quoteDetailCategoriesLabel": "Repair categories",
+  "quoteDetailDisclaimer": "Estimates are not final prices. A shop may revise the estimate after inspection, and you must approve any extra cost.",
+  "quoteDetailAccept": "Accept estimate",
+  "quoteDetailApproveRevision": "Approve revision",
+  "quoteDetailDecline": "Decline estimate",
+  "quoteDetailDeclineRevision": "Decline revision",
+  "quoteDetailAccepting": "Accepting...",
+  "quoteDetailDeclining": "Declining...",
+  "quoteDetailAcceptedNote": "You accepted this estimate. Contact details are shared with the shop only if you chose to share your phone.",
+  "quoteDetailPendingRevisionNote": "This shop proposed a revised estimate. Your current accepted estimate stays active until you approve the revision.",
+  "quoteDetailSharePhoneInfo": "You shared your phone number with this shop.",
+  "quoteDetailNoSharePhoneInfo": "You chose not to share your phone number with this shop.",
+  "quoteDetailConsentGiven": "Phone sharing consented {date}",
+  "@quoteDetailConsentGiven": {
+    "description": "Consent timestamp on an accepted quote.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "quoteDetailDeclinedNote": "This estimate was declined.",
+  "quoteDetailClosedNote": "This estimate is no longer open.",
+  "quoteDetailAcceptedSnackbar": "Estimate accepted",
+  "quoteDetailRevisionApprovedSnackbar": "Revision approved",
+  "quoteDetailDeclinedSnackbar": "Estimate declined",
+  "quoteDetailRevisionDeclinedSnackbar": "Revision declined",
+  "quoteDetailReasonOptionalLabel": "Reason (optional)",
+  "quoteDetailReasonHint": "Tell the shop why, for example the price is too high.",
+  "quoteDetailDeclineTitleInitial": "Decline this estimate?",
+  "quoteDetailDeclineBodyInitial": "The shop will be notified that you declined. Your request stays open for other estimates.",
+  "quoteDetailDeclineTitleRevision": "Decline this revision?",
+  "quoteDetailDeclineBodyRevision": "Your current accepted estimate stays active. The shop will be notified.",
+  "quoteDetailDeclineConfirm": "Decline",
+  "quoteDetailAcceptTitleInitial": "Accept this estimate?",
+  "quoteDetailAcceptTitleRevision": "Approve this revision?",
+  "quoteDetailAcceptBodyInitial": "The shop will be selected for this request. Other open estimates will close.",
+  "quoteDetailAcceptBodyRevision": "The revised estimate replaces your current accepted estimate. Contact sharing consent carries over.",
+  "quoteDetailAcceptConfirm": "Accept",
+  "quoteDetailApproveConfirm": "Approve",
+  "quoteDetailSharePhoneToggle": "Share my phone number with this shop",
+  "quoteDetailSharePhoneBody": "Your name and phone number are shown to the selected shop only after you accept. You can leave this off.",
+  "quoteDetailSharePhoneNoPhone": "Add a phone number to your account to share it with the shop. You can still accept without sharing.",
+  "quoteHistoryInitial": "Submitted",
+  "quoteHistoryFromTo": "{from} → {to}",
+  "@quoteHistoryFromTo": {
+    "description": "A status transition in quote history.",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "quoteHistoryEmpty": "No status changes yet.",
+  "quoteDetailAcceptedAt": "Accepted {date}",
+  "@quoteDetailAcceptedAt": {
+    "description": "Acceptance timestamp on quote detail.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "quoteDetailDeclinedAt": "Declined {date}",
+  "@quoteDetailDeclinedAt": {
+    "description": "Decline timestamp on quote detail.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "quoteSingleDay": "{days, plural, =1{1 day} other{{days} days}}",
+  "@quoteSingleDay": {
+    "description": "Duration in days.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "quoteDayRange": "{min}–{max} days",
+  "@quoteDayRange": {
+    "description": "Estimated day range when minimum and maximum differ.",
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "quoteWarrantyNotStated": "Not stated",
+  "quoteWarrantyDays": "{days, plural, =0{No warranty} =1{1 day} other{{days} days}}",
+  "@quoteWarrantyDays": {
+    "description": "Warranty duration in days.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "shopQuotesTitle": "Your estimates",
+  "shopQuotesLoading": "Loading your estimates...",
+  "shopQuotesLoadFailedTitle": "Estimates unavailable",
+  "shopQuotesEmptyTitle": "No estimates yet",
+  "shopQuotesEmptyBody": "Open a matching request from your inbox and submit an estimate with your labour, parts, and timing.",
+  "shopQuotesEmptyCta": "Back to shop",
+  "shopQuotesLimited": "Showing your latest 50 estimates.",
+  "shopQuotesRefresh": "Refresh estimates",
+  "shopQuotesContactShared": "Customer contact shared",
+  "shopQuotesRequestAccepted": "Request accepted",
+  "shopQuotesCardExpires": "Expires {date}",
+  "@shopQuotesCardExpires": {
+    "description": "Expiry date on a shop estimate card.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "shopQuotesRequestFallbackDevice": "Repair request",
+  "shopQuoteDetailTitle": "Your estimate",
+  "shopQuoteDetailLoading": "Loading estimate...",
+  "shopQuoteDetailLoadFailedTitle": "Estimate unavailable",
+  "shopQuoteDetailForbiddenTitle": "Shop tools locked",
+  "shopQuoteDetailForbiddenBody": "Your shop must be active to view estimates. Contact support if you think this is a mistake.",
+  "shopQuoteDetailBackToQuotes": "Back to estimates",
+  "shopQuoteDetailRequestTitle": "Request",
+  "shopQuoteDetailRequestStatusLabel": "Request status",
+  "shopQuoteDetailRequestDeviceLabel": "Device",
+  "shopQuoteDetailRequestProblemLabel": "Problem",
+  "shopQuoteDetailRequestAreaLabel": "Area",
+  "shopQuoteDetailRequestExpiresLabel": "Request expires",
+  "shopQuoteDetailTermsTitle": "Your estimate",
+  "shopQuoteDetailHistoryTitle": "History",
+  "shopQuoteDetailWithdraw": "Withdraw estimate",
+  "shopQuoteDetailWithdrawing": "Withdrawing...",
+  "shopQuoteDetailWithdrawTitle": "Withdraw this estimate?",
+  "shopQuoteDetailWithdrawBody": "The shop will stop offering this estimate. The customer will be notified. You can submit a fresh estimate while the request is still open.",
+  "shopQuoteDetailWithdrawConfirm": "Withdraw",
+  "shopQuoteDetailRevise": "Submit revision",
+  "shopQuoteDetailWithdrawnSnackbar": "Estimate withdrawn",
+  "shopQuoteDetailRevisedSnackbar": "Revision submitted",
+  "shopQuoteDetailCustomerContactTitle": "Customer contact",
+  "shopQuoteDetailCustomerContactNote": "The customer accepted your estimate and agreed to share these details.",
+  "shopQuoteDetailContactHiddenAccepted": "The customer accepted your estimate but did not share contact details.",
+  "shopQuoteDetailContactHiddenPending": "Customer name and phone stay hidden until the customer accepts your estimate and consents to share.",
+  "shopQuoteDetailCustomerNameLabel": "Name",
+  "shopQuoteDetailCustomerPhoneLabel": "Phone",
+  "shopQuoteDetailRevisionOf": "Replaces estimate #{number} ({amount})",
+  "@shopQuoteDetailRevisionOf": {
+    "description": "Line showing which estimate a shop revision replaces.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "shopQuoteDetailHistoryEmpty": "No status changes yet.",
+  "shopRequestDetailSubmitQuote": "Submit estimate",
+  "shopRequestDetailViewQuotes": "View your estimates",
+  "shopRequestDetailQuoteSubmitted": "Estimate submitted",
+  "shopOpenQuotes": "Your estimates",
+  "shopQuoteFormTitleNew": "Submit estimate",
+  "shopQuoteFormTitleRevision": "Revise estimate",
+  "shopQuoteFormIntro": "Give the customer a clear breakdown. The total is calculated by RepairQuote and these terms cannot be changed after submission—use a revision instead.",
+  "shopQuoteFormRevisionNote": "Revisions keep the old estimate in your history and notify the customer. If your original estimate was accepted, the customer must approve this revision before it replaces the accepted one.",
+  "shopQuoteFormLoading": "Loading estimate details...",
+  "shopQuoteFormLoadFailedTitle": "Estimate form unavailable",
+  "shopQuoteFormRequestTitle": "Request",
+  "shopQuoteFormReasonLabel": "Reason for revision",
+  "shopQuoteFormReasonHint": "For example: screen connector damage found during inspection.",
+  "shopQuoteFormReasonRequired": "Explain what changed in this revision.",
+  "shopQuoteFormReasonTooLong": "Use 500 characters or fewer.",
+  "shopQuoteFormCostsTitle": "Costs (NPR)",
+  "shopQuoteFormLabourLabel": "Labour cost (NPR)",
+  "shopQuoteFormPartsLabel": "Parts cost (NPR)",
+  "shopQuoteFormCostRequired": "Enter a whole number of rupees.",
+  "shopQuoteFormCostInvalid": "Enter a whole number between 0 and 1,000,000,000.",
+  "shopQuoteFormTotalTooLarge": "The total estimate is too large.",
+  "shopQuoteFormTotalPreview": "Total estimate: {amount}",
+  "@shopQuoteFormTotalPreview": {
+    "description": "Live total preview in the shop quote form.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "shopQuoteFormQualityLabel": "Part quality",
+  "shopQuoteFormQualityRequired": "Choose the part quality.",
+  "shopQuoteFormTimingTitle": "Timing and validity",
+  "shopQuoteFormDaysMinLabel": "Minimum days",
+  "shopQuoteFormDaysMaxLabel": "Maximum days",
+  "shopQuoteFormDaysInvalid": "Enter a whole number from 1 to 365.",
+  "shopQuoteFormDaysRangeInvalid": "Maximum days must be greater than or equal to minimum days.",
+  "shopQuoteFormExpiryLabel": "Valid for (days)",
+  "shopQuoteFormExpiryHelper": "Between 1 and 30 days from submission.",
+  "shopQuoteFormExpiryInvalid": "Enter a whole number from 1 to 30.",
+  "shopQuoteFormWarrantyDaysLabel": "Warranty days (optional)",
+  "shopQuoteFormWarrantyDaysInvalid": "Enter a whole number from 0 to 3,650, or leave blank.",
+  "shopQuoteFormWarrantyTextLabel": "Warranty details (optional)",
+  "shopQuoteFormWarrantyTextTooLong": "Use 500 characters or fewer.",
+  "shopQuoteFormOptionalTitle": "Notes and conditions (optional)",
+  "shopQuoteFormNotesLabel": "Notes for the customer",
+  "shopQuoteFormNotesHint": "For example: price assumes the frame is not bent.",
+  "shopQuoteFormConditionsLabel": "Conditions",
+  "shopQuoteFormConditionsHint": "For example: extra parts are quoted separately.",
+  "shopQuoteFormOptionalTooLong": "Use 1,000 characters or fewer.",
+  "shopQuoteFormSubmit": "Submit estimate",
+  "shopQuoteFormSubmitRevision": "Submit revision",
+  "shopQuoteFormSaving": "Submitting...",
+  "notificationsTitle": "Notifications",
+  "notificationsLoading": "Loading notifications...",
+  "notificationsLoadFailedTitle": "Notifications unavailable",
+  "notificationsEmptyTitle": "You're all caught up",
+  "notificationsEmptyBody": "Estimate updates and request notices will appear here.",
+  "notificationsMarkAll": "Mark all read",
+  "notificationsMarkingAll": "Marking...",
+  "notificationsUnreadCount": "{count, plural, =1{1 unread} other{{count} unread}}",
+  "@notificationsUnreadCount": {
+    "description": "Unread notification count summary.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationsLimited": "Showing your latest 50 notifications.",
+  "notificationsUnreadSemantics": "Unread notification",
+  "notificationsBellTooltip": "Notifications",
+  "notificationsRetry": "Try again",
+  "requestDetailQuotesCount": "{count, plural, =0{No estimates yet} =1{1 estimate} other{{count} estimates}}",
+  "@requestDetailQuotesCount": {
+    "description": "Number of current estimates shown next to the request detail entry.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "requestDetailRevisionPending": "A revised estimate is awaiting your approval.",
+  "requestDetailQuotesLoadFailed": "Could not load your estimates right now.",
+  "shopRequestDetailAcceptedNote": "This request was accepted. Customer name and phone appear only if they accepted your estimate and agreed to share contact details.",
+  "shopRequestDetailCurrentQuoteTitle": "Your current estimate",
+  "shopRequestDetailViewEstimate": "View estimate",
+  "shopQuoteDetailPendingRevisionNote": "The customer accepted your estimate. This revision is waiting for their approval.",
+  "shopQuoteDetailRevisionReasonLabel": "Revision reason",
+  "shopQuoteRevisionBadge": "Revision {number}",
+  "@shopQuoteRevisionBadge": {
+    "description": "Revision number shown on a shop quote card.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "quoteDetailRevisionConsentNote": "Your contact sharing choice from the accepted estimate carries over to this revision."
 }

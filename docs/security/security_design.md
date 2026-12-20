@@ -1,7 +1,7 @@
 # RepairQuote — Security Design and Threat Model
 
-- **Status:** Stages 1–5 implemented locally; shop onboarding, operator approval, and the eligible-request inbox included
-- **Last updated:** 2026-12-18
+- **Status:** Stages 1–6 implemented locally; shop onboarding, operator approval, eligible-request inbox, quotes, revisions, acceptance/contact consent, accepted-shop access, append-only status history, notifications, and expiry CLI included
+- **Last updated:** 2026-12-19
 - **Scope:** MVP Android app, FastAPI API, PostgreSQL, private image storage, operator CLI
 
 ## 1. Security goals
@@ -62,10 +62,15 @@
 - A business cannot quote a request created by its own member, and own-member requests are excluded from its inbox and image access.
 - Shop inbox and image visibility requires an `active` business with a matching service area and repair category on a `submitted`, unexpired request. `pending`, `suspended`, and `closed` businesses cannot use the inbox; ineligible objects return `404`.
 - Business status and operator approval are server/CLI-controlled. HTTP schemas forbid status, approval, owner, and admin fields; only the operator CLI can approve, suspend, close, or change admin status.
-- Only the request owner can accept/decline and approve revisions.
-- Only the owning shop can withdraw/revise.
-- Customer contact is hidden until acceptance with explicit consent.
-- Non-selected shops lose request/image access when the request closes.
+- The request owner can accept or decline quotes on their own request and approve/decline pending revisions. The owning shop receives `403` for accept/decline; unrelated callers receive `404`.
+- Only the owning active shop can submit, withdraw, or revise its quotes. Shop errors distinguish missing capability (`403`: no owned business or non-active business on shop tools) from object-level denial (`404`: absent, another shop's quote, or ineligible request/image). `GET /shop/quotes/{id}` requires an active owning business; `GET /quotes/{id}/history` and related quote endpoints keep unrelated callers at `404`.
+- Quote visibility is role-filtered: a customer sees only current (`submitted`/`accepted`) quotes on their own request via the comparison list and any quote of their own via detail/history; a shop sees only its own quotes, including its quote history, and a privacy-safe request summary without description, photos, or customer identity.
+- Customer identity and shop contact rules:
+  - `GET /businesses/{id}` returns a public-safe business profile only to an authenticated customer with an existing quote relationship from that business on their own request; it omits business status, approval metadata, owner info, and exact street address/landmark.
+  - A shop receives customer name and phone only through `customer_contact` on a quote that is currently `accepted`, has `share_phone = true`, has a recorded `contact_share_consent_at`, and whose customer account still has a phone. In every other quote status, and for pending revisions, `customer_contact` is null. Shop request/inbox/detail views never include customer identity, phone, or exact address.
+  - Customers accepting without phone sharing still select the shop, but no contact is revealed. Requesting phone sharing without an account phone returns `422` with field `phone`, code `required_for_consent`. Revision approval copies the accepted quote's consent state; it does not allow changing consent implicitly.
+- Accepted-shop image access: the active business owning the accepted quote on an `accepted` request can read request images. Non-selected shops, ineligible shops, and non-active shops receive `404` once the request closes; the owner retains access.
+- Business status and operator approval are server/CLI-controlled. HTTP schemas forbid status, approval, owner, admin, total, and actor fields; only the operator CLI approves, suspends, closes, changes admin status, or runs the expiry job.
 - Object-level unauthorized access returns 404; function-level missing capability may return 403.
 - Input schemas forbid unknown fields and never accept role, ownership, status, totals, or user IDs from clients.
 - Output schemas are role-specific.
@@ -82,11 +87,11 @@
 | Create quote | No | Yes | No | No |
 | See competitor quotes | Yes | No | No | No |
 | Accept/decline | Yes | No | No | No |
-| Withdraw/revision | No | Own quote only | Own accepted quote | No |
+| Withdraw/revision | No | Withdraw/revise own submitted quote only | Revise own accepted quote (customer approval; withdraw not allowed) | No |
 | Approve revision | Yes | No | No | No |
 | Change business status | No | No | No | CLI only |
 
-**Stage 5 note:** request images are accessible to the consumer owner and, since Stage 5, to an eligible active business for an open, unexpired submitted request matching its service areas and repair categories (own-member requests excluded). Pending, suspended, closed, ineligible, and unrelated callers receive `404`. The accepted-shop image column above is the target policy for Stage 6 and is not implemented yet. Inbox endpoints return `403` for a user with no owned business or a non-active business; object-level ineligibility returns `404` and never confirms that a request exists.
+**Stages 5–6 note:** request images are accessible to the consumer owner; to an eligible active business for an open, unexpired submitted request matching its service areas and repair categories (own-member requests excluded, Stage 5); and to the active business owning the accepted quote on an accepted request (Stage 6). Pending, suspended, closed, ineligible, non-selected, and unrelated callers receive `404`. Inbox endpoints return `403` for a user with no owned business or a non-active business; object-level ineligibility returns `404` and never confirms that a request exists. `GET /shop/repair-requests/{id}` also serves the active accepted shop for its accepted request without exposing customer contact. Quote acceptance/decline by the request owner is allowed; the owning shop gets `403` and unrelated callers `404`. `GET /quotes/{id}` returns a role-specific schema and records `viewed_at` only on customer reads. `GET /quotes/{id}/history` and `GET /shop/quotes/{id}/history` expose only role-safe actors (`customer`, `shop`, `system`), not user IDs.
 
 ## 5. API security
 
@@ -113,7 +118,7 @@
 | Registration | 3/hour/IP |
 | Refresh | 30/min/IP |
 | Draft/request creation | 5/day/user |
-| Quote/revision | 10/day/shop |
+| Quote/revision (shared `quote-mutation` budget) | 10/day/shop; failed/duplicate attempts also consume it |
 | Image upload | 20/hour/user |
 | Image reads | 120/hour/user |
 | General authenticated | 120/min/IP |
@@ -130,7 +135,9 @@ Per-IP and per-user request limits are per-process in the MVP; production also a
 - Notes/conditions: 1,000 characters each.
 - Pagination: default 20, maximum 50.
 - Quote expiry: 1–30 days.
-- Revision chain cap, proposed at five.
+- Quote revision lineage cap: five rows (initial estimate plus up to four revisions).
+- Quote costs: each 0–1,000,000,000 NPR; combined total capped at signed 32-bit max (2,147,483,647); totals are server-generated.
+- Revision reason: mandatory, trimmed non-blank, 1–500 characters; decline reason optional, trimmed non-blank, at most 500 characters.
 
 ### Headers, CORS, errors
 
@@ -147,7 +154,8 @@ Per-IP and per-user request limits are per-process in the MVP; production also a
 
 - Structured logs with request ID, method, path, status, duration, actor UUID where authenticated.
 - Do not log passwords, tokens, Authorization headers, request bodies, query search text, email, phone, image data, or storage paths.
-- Append-only quote/request status histories are the target business audit trail. Repair requests currently store current status plus transition timestamps; append-only history tables are still pending.
+- Append-only `quote_status_history` and `repair_request_status_history` are the business audit trail for every quote/request status change. Both runtime and migration code append through the service layer; there are no update/delete endpoints.
+- Quote lifecycle events (`quote_submitted`, `quote_revised`, `quote_withdrawn`, `quote_accepted`, `quote_declined`) and conflicts log identifiers only (`quote_id`, `request_id`, `business_id`, `supersedes_quote_id`, `revision`, constraint name); no customer identity, contact details, or free-text terms.
 - Operator approvals, suspensions, closures, catalogue changes, and admin promotion/demotion are logged. Business status events include `business_id`, operator `user_id`, `previous_status`, `new_status`, and optional `reason`; never customer data. Logs use an explicit extra-field allowlist.
 - Security events: repeated login failures, repeated 403/404 on protected objects, upload rejection spikes, refresh-token reuse.
 - No external APM in the MVP; optional free error tracking must be scrubbed and consented.
@@ -155,15 +163,16 @@ Per-IP and per-user request limits are per-process in the MVP; production also a
 ### Idempotency and concurrency
 
 - Unique client request UUID prevents duplicate drafts on retries.
-- One open quote per business/request; one accepted quote per request.
-- Submit/accept/withdraw are state-aware and safe to retry.
-- Acceptance uses row locks and a unique partial index as the race backstop.
+- One submitted quote per business/request, one accepted quote per request, and at most one current submitted successor per quote are enforced by partial unique indexes.
+- Submit/withdraw/accept/decline/revision approval are state-aware and safe to retry where specified. Revision of a submitted quote releases the one-open-quote slot and inserts the successor in one transaction; revision of an accepted quote stays pending until customer approval, which atomically moves old accepted → superseded and new → accepted, copying consent fields.
+- Customer acceptance/decline and revision approval use request and quote row locks, with the unique accepted-quote index as the race backstop; conflicts return `409` `urn:repairquote:error:quote-not-acceptable` or a generic safe conflict.
+- Expiry is lazy on reads/transitions and persisted by idempotent CLI `app.cli.expire_quotes` using the same locked lifecycle layer; concurrent lazy expiry and CLI runs stay idempotent.
 - No automatic mobile retries for non-idempotent requests.
 
 ## 6. Database security
 
 - Roles: owner, migrator, runtime app; runtime cannot alter schema or role permissions.
-- Audit/history tables (when added): app role can `INSERT`/`SELECT`, not `UPDATE`/`DELETE`.
+- Audit/history tables (`quote_status_history`, `repair_request_status_history`): the runtime app role can `SELECT`/`INSERT`; the `0006_quotes` migration revokes `UPDATE, DELETE, TRUNCATE` from `repairquote_app` inside a guarded `DO` block and grants only `SELECT, INSERT` when the role exists. Database tests verify write attempts are denied. The runtime role still cannot alter schema or role permissions.
 - No superuser connection from the API.
 - PostgreSQL is localhost-only in development and private in production.
 - TLS in production; verify certificates where supported.
@@ -185,8 +194,8 @@ Per-IP and per-user request limits are per-process in the MVP; production also a
 6. Re-encode as JPEG quality 82 with metadata stripped (EXIF/GPS/XMP/ICC); bound the longest edge to 1600 px and flatten alpha onto white.
 7. Random server-generated storage keys `{request_uuid}/{uuid4_hex}.jpg`; private storage outside the web root, directories `0700`, files written atomically with mode `0600`.
 8. Serve only through the authenticated owner-scoped endpoint as `image/jpeg`, with global `nosniff`, `Cache-Control: private, no-store`, and inline disposition.
-9. Since Stage 5, images are readable by the request owner or by an eligible active business whose service areas and repair categories match an open, unexpired submitted request, excluding requests created by any member of that business. Pending/suspended/closed shops, ineligible requests, missing files, and all other callers receive `404`. Accepted-shop access remains a Stage 6 policy; admin/support access has no routine API path and must be logged if added.
-10. Delete drafts/orphans after 7 days; terminal request images after 90 days. These cleanup jobs are specified but not yet scheduled; overdue submitted requests expire lazily after 14 days.
+9. Since Stage 5, images are readable by the request owner; by an eligible active business whose service areas and repair categories match an open, unexpired submitted request, excluding requests created by any member of that business; and, since Stage 6, by the active business owning the accepted quote on an `accepted` request. Pending/suspended/closed shops, ineligible/non-selected requests, missing files, and all other callers receive `404`. Non-selected shops lose access as soon as another quote is accepted, the request is cancelled, or the request expires. Admin/support access has no routine API path and must be logged if added.
+10. Delete drafts/orphans after 7 days; terminal request images after 90 days. These cleanup jobs are specified but not yet scheduled. Overdue submitted requests expire lazily after 14 days and overdue submitted quotes expire lazily at `expires_at`; `app.cli.expire_quotes` persists both idempotently.
 11. No antivirus in MVP; document residual risk.
 12. No OCR/AI; warn users about visible personal information. The mobile picker compresses before upload and the server re-encodes again.
 
@@ -195,7 +204,8 @@ Per-IP and per-user request limits are per-process in the MVP; production also a
 - Collect the minimum: account identity, optional phone, device/category/description, area, photos, quotes.
 - No IMEI, serial number, national ID, exact address, or payment data.
 - Area-level locality only; exact meeting details are exchanged directly between customer and selected shop.
-- Customer identity and contact details are hidden from shops until acceptance and explicit consent (Stage 6); eligible shops see only the area, device, repair category, description, and photos.
+- Customer identity and contact details are hidden from shops until acceptance and explicit phone-sharing consent (Stage 6). Eligible shops see only the area, device, repair category, description, and photos; accepted shops reopen the same privacy-safe request detail. Customer name and phone appear only in the accepted quote's `customer_contact` when `share_phone` is true, `contact_share_consent_at` is recorded, and the account still has a phone. Accepting without sharing, declining, withdrawing, expiration, or supersession all keep contact hidden; revising an accepted quote produces a pending revision whose contact view stays null until approval (approval copies the old consent). Whether a non-selected customer has a phone is never revealed.
+- Business contact is shown to a customer only in the context of estimates they received: `GET /businesses/{id}` requires an existing quote relationship on their own request and returns a public-safe profile without business status, approval metadata, or exact street address.
 - Since Stage 5, eligible active shops can view photos on open requests matching their service areas and repair categories. The mobile shop inbox and detail screens display a privacy note explaining that customer identity, phone, email, and exact address are hidden; shop schemas omit those fields entirely. Tests prove ineligible, own-member, pending, suspended, and closed shop images return `404`, and that customer identity is absent from shop responses.
 - Account deletion triggers anonymization and session revocation while retaining de-identified operational records.
 - Nepal’s data-protection framework is evolving; obtain local legal review before public launch.

@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$ShopRequestDetailState {
 
- ShopRequestDetailStatus get status; ShopRequest? get request; ShopFailure? get failure;
+ ShopRequestDetailStatus get status; ShopRequest? get request; List<ShopQuote> get requestQuotes; ShopFailure? get failure;
 /// Create a copy of ShopRequestDetailState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +27,20 @@ $ShopRequestDetailStateCopyWith<ShopRequestDetailState> get copyWith => _$ShopRe
 @override
 bool operator ==(Object other) {
   final _this = this as ShopRequestDetailState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ShopRequestDetailState&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.request, _this.request) || other.request == _this.request)&&(identical(other.failure, _this.failure) || other.failure == _this.failure));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ShopRequestDetailState&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.request, _this.request) || other.request == _this.request)&&const DeepCollectionEquality().equals(other.requestQuotes, _this.requestQuotes)&&(identical(other.failure, _this.failure) || other.failure == _this.failure));
 }
 
 
 @override
 int get hashCode {
   final _this = this as ShopRequestDetailState;
-  return Object.hash(runtimeType,_this.status,_this.request,_this.failure);
+  return Object.hash(runtimeType,_this.status,_this.request,const DeepCollectionEquality().hash(_this.requestQuotes),_this.failure);
 }
 
 @override
 String toString() {
   final _this = this as ShopRequestDetailState;
-  return 'ShopRequestDetailState(status: ${_this.status}, request: ${_this.request}, failure: ${_this.failure})';
+  return 'ShopRequestDetailState(status: ${_this.status}, request: ${_this.request}, requestQuotes: ${_this.requestQuotes}, failure: ${_this.failure})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $ShopRequestDetailStateCopyWith<$Res>  {
   factory $ShopRequestDetailStateCopyWith(ShopRequestDetailState value, $Res Function(ShopRequestDetailState) _then) = _$ShopRequestDetailStateCopyWithImpl;
 @useResult
 $Res call({
- ShopRequestDetailStatus status, ShopRequest? request, ShopFailure? failure
+ ShopRequestDetailStatus status, ShopRequest? request, List<ShopQuote> requestQuotes, ShopFailure? failure
 });
 
 
@@ -68,11 +68,12 @@ class _$ShopRequestDetailStateCopyWithImpl<$Res>
 
 /// Create a copy of ShopRequestDetailState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? request = freezed,Object? failure = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? request = freezed,Object? requestQuotes = null,Object? failure = freezed,}) {
   return _then(ShopRequestDetailState(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as ShopRequestDetailStatus,request: freezed == request ? _self.request : request // ignore: cast_nullable_to_non_nullable
-as ShopRequest?,failure: freezed == failure ? _self.failure : failure // ignore: cast_nullable_to_non_nullable
+as ShopRequest?,requestQuotes: null == requestQuotes ? _self.requestQuotes : requestQuotes // ignore: cast_nullable_to_non_nullable
+as List<ShopQuote>,failure: freezed == failure ? _self.failure : failure // ignore: cast_nullable_to_non_nullable
 as ShopFailure?,
   ));
 }
@@ -170,10 +171,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ShopRequestDetailStatus status,  ShopRequest? request,  ShopFailure? failure)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ShopRequestDetailStatus status,  ShopRequest? request,  List<ShopQuote> requestQuotes,  ShopFailure? failure)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ShopRequestDetailState() when $default != null:
-return $default(_that.status,_that.request,_that.failure);case _:
+return $default(_that.status,_that.request,_that.requestQuotes,_that.failure);case _:
   return orElse();
 
 }
@@ -191,10 +192,10 @@ return $default(_that.status,_that.request,_that.failure);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ShopRequestDetailStatus status,  ShopRequest? request,  ShopFailure? failure)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ShopRequestDetailStatus status,  ShopRequest? request,  List<ShopQuote> requestQuotes,  ShopFailure? failure)  $default,) {final _that = this;
 switch (_that) {
 case _ShopRequestDetailState():
-return $default(_that.status,_that.request,_that.failure);case _:
+return $default(_that.status,_that.request,_that.requestQuotes,_that.failure);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -211,10 +212,10 @@ return $default(_that.status,_that.request,_that.failure);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ShopRequestDetailStatus status,  ShopRequest? request,  ShopFailure? failure)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ShopRequestDetailStatus status,  ShopRequest? request,  List<ShopQuote> requestQuotes,  ShopFailure? failure)?  $default,) {final _that = this;
 switch (_that) {
 case _ShopRequestDetailState() when $default != null:
-return $default(_that.status,_that.request,_that.failure);case _:
+return $default(_that.status,_that.request,_that.requestQuotes,_that.failure);case _:
   return null;
 
 }
@@ -226,11 +227,18 @@ return $default(_that.status,_that.request,_that.failure);case _:
 
 
 class _ShopRequestDetailState extends ShopRequestDetailState {
-  const _ShopRequestDetailState({this.status = ShopRequestDetailStatus.loading, this.request, this.failure}): super._();
+  const _ShopRequestDetailState({this.status = ShopRequestDetailStatus.loading, this.request,  List<ShopQuote> requestQuotes = const <ShopQuote>[], this.failure}): _requestQuotes = requestQuotes,super._();
   
 
 @override@JsonKey() final  ShopRequestDetailStatus status;
 @override final  ShopRequest? request;
+ final  List<ShopQuote> _requestQuotes;
+@override@JsonKey() List<ShopQuote> get requestQuotes {
+  if (_requestQuotes is EqualUnmodifiableListView) return _requestQuotes;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_requestQuotes);
+}
+
 @override final  ShopFailure? failure;
 
 /// Create a copy of ShopRequestDetailState
@@ -243,18 +251,18 @@ _$ShopRequestDetailStateCopyWith<_ShopRequestDetailState> get copyWith => __$Sho
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ShopRequestDetailState&&(identical(other.status, status) || other.status == status)&&(identical(other.request, request) || other.request == request)&&(identical(other.failure, failure) || other.failure == failure));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ShopRequestDetailState&&(identical(other.status, status) || other.status == status)&&(identical(other.request, request) || other.request == request)&&const DeepCollectionEquality().equals(other.requestQuotes, _requestQuotes)&&(identical(other.failure, failure) || other.failure == failure));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,status,request,failure);
+    return Object.hash(runtimeType,status,request,const DeepCollectionEquality().hash(_requestQuotes),failure);
 }
 
 @override
 String toString() {
-    return 'ShopRequestDetailState(status: $status, request: $request, failure: $failure)';
+    return 'ShopRequestDetailState(status: $status, request: $request, requestQuotes: $requestQuotes, failure: $failure)';
 }
 
 
@@ -265,7 +273,7 @@ abstract mixin class _$ShopRequestDetailStateCopyWith<$Res> implements $ShopRequ
   factory _$ShopRequestDetailStateCopyWith(_ShopRequestDetailState value, $Res Function(_ShopRequestDetailState) _then) = __$ShopRequestDetailStateCopyWithImpl;
 @override @useResult
 $Res call({
- ShopRequestDetailStatus status, ShopRequest? request, ShopFailure? failure
+ ShopRequestDetailStatus status, ShopRequest? request, List<ShopQuote> requestQuotes, ShopFailure? failure
 });
 
 
@@ -282,11 +290,12 @@ class __$ShopRequestDetailStateCopyWithImpl<$Res>
 
 /// Create a copy of ShopRequestDetailState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? request = freezed,Object? failure = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? request = freezed,Object? requestQuotes = null,Object? failure = freezed,}) {
   return _then(_ShopRequestDetailState(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as ShopRequestDetailStatus,request: freezed == request ? _self.request : request // ignore: cast_nullable_to_non_nullable
-as ShopRequest?,failure: freezed == failure ? _self.failure : failure // ignore: cast_nullable_to_non_nullable
+as ShopRequest?,requestQuotes: null == requestQuotes ? _self._requestQuotes : requestQuotes // ignore: cast_nullable_to_non_nullable
+as List<ShopQuote>,failure: freezed == failure ? _self.failure : failure // ignore: cast_nullable_to_non_nullable
 as ShopFailure?,
   ));
 }

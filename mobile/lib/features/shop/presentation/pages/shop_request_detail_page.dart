@@ -8,6 +8,10 @@ import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../core/widgets/authenticated_image.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../quotes/domain/quote_models.dart';
+import '../../../quotes/domain/quote_repository.dart';
+import '../../../quotes/presentation/quote_formatters.dart';
+import '../../../quotes/presentation/widgets/quote_status_chip.dart';
 import '../../../requests/domain/request_models.dart';
 import '../../../requests/presentation/request_formatters.dart';
 import '../../domain/shop_failure.dart';
@@ -23,10 +27,12 @@ class ShopRequestDetailPage extends StatefulWidget {
     super.key,
     required this.requestId,
     required this.repository,
+    required this.quoteRepository,
   });
 
   final String requestId;
   final ShopRepository repository;
+  final QuoteRepository quoteRepository;
 
   @override
   State<ShopRequestDetailPage> createState() => _ShopRequestDetailPageState();
@@ -44,6 +50,39 @@ class _ShopRequestDetailPageState extends State<ShopRequestDetailPage> {
       context.pop();
     } else {
       context.go(RoutePaths.shopInbox);
+    }
+  }
+
+  Future<void> _submitQuote() async {
+    final saved = await context.push<ShopQuote>(
+      RoutePaths.shopQuoteNew.replaceFirst(':id', widget.requestId),
+    );
+    if (!mounted || saved == null) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          AppLocalizations.of(context).shopRequestDetailQuoteSubmitted,
+        ),
+      ),
+    );
+    await context.read<ShopRequestDetailCubit>().load(widget.requestId);
+  }
+
+  Future<void> _openQuote(ShopQuote quote) async {
+    await context.push(
+      RoutePaths.shopQuoteDetail.replaceFirst(':id', quote.id),
+    );
+    if (mounted) {
+      await context.read<ShopRequestDetailCubit>().load(widget.requestId);
+    }
+  }
+
+  Future<void> _openQuotes() async {
+    await context.push(RoutePaths.shopQuotes);
+    if (mounted) {
+      await context.read<ShopRequestDetailCubit>().load(widget.requestId);
     }
   }
 
@@ -87,7 +126,11 @@ class _ShopRequestDetailPageState extends State<ShopRequestDetailPage> {
                       )
                     : _RequestDetailBody(
                         request: state.request!,
+                        currentQuote: state.currentQuote,
                         repository: widget.repository,
+                        onSubmitQuote: () => unawaited(_submitQuote()),
+                        onOpenQuote: (quote) => unawaited(_openQuote(quote)),
+                        onViewQuotes: () => unawaited(_openQuotes()),
                       ),
             },
           ),
@@ -126,10 +169,21 @@ class _ShopRequestDetailPageState extends State<ShopRequestDetailPage> {
 }
 
 class _RequestDetailBody extends StatelessWidget {
-  const _RequestDetailBody({required this.request, required this.repository});
+  const _RequestDetailBody({
+    required this.request,
+    required this.currentQuote,
+    required this.repository,
+    required this.onSubmitQuote,
+    required this.onOpenQuote,
+    required this.onViewQuotes,
+  });
 
   final ShopRequest request;
+  final ShopQuote? currentQuote;
   final ShopRepository repository;
+  final VoidCallback onSubmitQuote;
+  final ValueChanged<ShopQuote> onOpenQuote;
+  final VoidCallback onViewQuotes;
 
   @override
   Widget build(BuildContext context) {
@@ -261,30 +315,150 @@ class _RequestDetailBody extends StatelessWidget {
         else
           _ShopPhotoGrid(images: request.images, repository: repository),
         const SizedBox(height: AppSpacing.lg),
-        Container(
-          key: const ValueKey('shop-request-no-quotes-note'),
-          padding: const EdgeInsets.all(AppSpacing.md),
-          decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                Icons.info_outline,
-                size: 20,
-                color: colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  l10n.shopRequestDetailNoQuotesNote,
-                  style: textTheme.bodySmall,
+        _ShopQuoteActions(
+          request: request,
+          currentQuote: currentQuote,
+          onSubmitQuote: onSubmitQuote,
+          onOpenQuote: onOpenQuote,
+          onViewQuotes: onViewQuotes,
+        ),
+      ],
+    );
+  }
+}
+
+class _ShopQuoteActions extends StatelessWidget {
+  const _ShopQuoteActions({
+    required this.request,
+    required this.currentQuote,
+    required this.onSubmitQuote,
+    required this.onOpenQuote,
+    required this.onViewQuotes,
+  });
+
+  final ShopRequest request;
+  final ShopQuote? currentQuote;
+  final VoidCallback onSubmitQuote;
+  final ValueChanged<ShopQuote> onOpenQuote;
+  final VoidCallback onViewQuotes;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
+    final quote = currentQuote;
+    final isSubmitted = request.status == RepairRequestStatus.submitted;
+    final isAccepted = request.status == RepairRequestStatus.accepted;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (isAccepted) ...[
+          Container(
+            key: const ValueKey('shop-request-accepted-note'),
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              color: colorScheme.tertiaryContainer,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.check_circle_outline,
+                  size: 20,
+                  color: colorScheme.onTertiaryContainer,
                 ),
-              ),
-            ],
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    l10n.shopRequestDetailAcceptedNote,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onTertiaryContainer,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
+          const SizedBox(height: AppSpacing.md),
+        ],
+        if (quote != null) ...[
+          Card(
+            key: const ValueKey('shop-request-current-quote'),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l10n.shopRequestDetailCurrentQuoteTitle,
+                          style: textTheme.titleMedium,
+                        ),
+                      ),
+                      QuoteStatusChip(status: quote.status),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    formatNpr(quote.totalCostNpr),
+                    style: textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  FilledButton(
+                    key: const ValueKey('shop-request-open-quote'),
+                    onPressed: () => onOpenQuote(quote),
+                    child: Text(l10n.shopRequestDetailViewEstimate),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ] else if (isSubmitted) ...[
+          Container(
+            key: const ValueKey('shop-request-no-quotes-note'),
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              color: colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.info_outline,
+                  size: 20,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    l10n.shopRequestDetailNoQuotesNote,
+                    style: textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          FilledButton(
+            key: const ValueKey('shop-request-submit-quote'),
+            onPressed: onSubmitQuote,
+            child: Text(l10n.shopRequestDetailSubmitQuote),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+        ],
+        OutlinedButton(
+          key: const ValueKey('shop-request-view-quotes'),
+          onPressed: onViewQuotes,
+          child: Text(l10n.shopRequestDetailViewQuotes),
         ),
       ],
     );

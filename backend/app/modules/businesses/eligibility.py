@@ -16,6 +16,7 @@ from app.modules.businesses.models import (
     BusinessStatus,
 )
 from app.modules.catalog.models import Area
+from app.modules.quotes.models import Quote, QuoteStatus
 from app.modules.repair_requests.models import (
     REQUEST_EXPIRY,
     RepairRequest,
@@ -109,3 +110,31 @@ def is_eligible_for_shop(session: Session, user_id: UUID, request_id: UUID) -> b
         )
     )
     return found is not None
+
+
+def is_accepted_shop_for_request(session: Session, user_id: UUID, request_id: UUID) -> bool:
+    """Returns whether the user's active business owns the accepted quote."""
+
+    business = active_business_for_user(session, user_id)
+    if business is None:
+        return False
+    found = session.scalar(
+        select(Quote.id)
+        .join(RepairRequest, RepairRequest.id == Quote.repair_request_id)
+        .where(
+            Quote.repair_request_id == request_id,
+            Quote.business_id == business.id,
+            Quote.status == QuoteStatus.accepted.value,
+            RepairRequest.status == RepairRequestStatus.accepted.value,
+        )
+    )
+    return found is not None
+
+
+def accepted_quote_business_id(session: Session, request_id: UUID) -> UUID | None:
+    return session.scalar(
+        select(Quote.business_id).where(
+            Quote.repair_request_id == request_id,
+            Quote.status == QuoteStatus.accepted.value,
+        )
+    )

@@ -20,7 +20,9 @@ def clean_database_tables(test_settings: Settings) -> Iterator[None]:
         with engine.begin() as connection:
             connection.execute(
                 text(
-                    "TRUNCATE TABLE business_service_areas, business_repair_categories, "
+                    "TRUNCATE TABLE notifications, quote_status_history, "
+                    "repair_request_status_history, quotes, "
+                    "business_service_areas, business_repair_categories, "
                     "business_locations, business_members, businesses, "
                     "repair_request_images, repair_requests, areas, "
                     "districts, device_models, device_brands, repair_categories, "
