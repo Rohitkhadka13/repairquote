@@ -267,4 +267,4 @@ Encrypted PostgreSQL and image backups use `infra/backup/backup.sh` and `infra/b
 
 `.github/workflows/ci.yml` runs backend formatting, linting, typing, migrations, drift check, tests, and `pip-audit` against PostgreSQL 16, plus Flutter format, analyze, tests, and a debug APK build on `main`.
 
-GitHub Actions run #4 on `61d184e` completed with both Backend and Mobile jobs green. Local checks are recorded in the [development log](development_log.md); after pushing new commits, confirm the new remote run completes successfully before claiming CI green.
+GitHub Actions runs for `61d184e` (run #4) and the Stage 7 hardening commit `82445d7` (run `50829491123`) completed with both Backend and Mobile jobs green. Local checks are recorded in the [development log](development_log.md); after pushing new commits, confirm the new remote run completes successfully before claiming CI green.

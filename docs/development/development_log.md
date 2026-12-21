@@ -1,7 +1,7 @@
 # Development Log
 
 - **Last updated:** 2026-12-21
-- **Current stage:** Stage 7 — hardening and pilot in progress: body-limit enforcement, docs/CORS/header checks, encrypted backup/restore scripts with a local restore drill, Pillow dependency audit fix, and a 200% text-scale widget suite are implemented and verified locally; remote CI run #4 on `61d184e` is green; signed APK and device/pilot QA remain
+- **Current stage:** Stage 7 — hardening and pilot in progress: body-limit enforcement, docs/CORS/header checks, encrypted backup/restore scripts with a local restore drill, Pillow dependency audit fix, and a 200% text-scale widget suite are implemented, verified locally, and pushed; remote CI is green on `82445d7`; signed APK and device/pilot QA remain
 - **Application code:** Flutter auth, catalogue, request, shop, quote, and notification flows plus FastAPI auth/users/catalogue/request/business/shop/quote/notification APIs and operator CLIs exist
 
 ## 2026-12-10 — Stage 0
@@ -519,7 +519,7 @@ Stage 7 — hardening and pilot:
 
 - Backend (PostgreSQL 16.16 test database at `0006_quotes`): `uv run ruff format --check .`, `uv run ruff check .`, and `uv run mypy app tests` clean; `uv run pytest -q` reports `141 passed`; `uv run alembic current` reports `0006_quotes (head)`; `uv run alembic check` found no new upgrade operations; `uv run pip-audit` reports no known vulnerabilities.
 - Mobile: `dart format --output=none --set-exit-if-changed lib test` clean; `flutter analyze` no issues; `flutter test` reports `274 passed` (including the 11 new 200% text-scale tests); `flutter build apk --debug` succeeded.
-- Remote: run #4 on `61d184e` is green. The Stage 7 hardening changes above were not yet pushed when this entry was written; confirm the next remote run after pushing.
+- Remote: run #4 on `61d184e` is green, and the hardening commit `82445d7` completed with both Mobile (11/11 steps) and Backend (17/17 steps) jobs green in run `50829491123`.
 
 ### Environment notes and unverified items
 
