@@ -1,6 +1,6 @@
 # Development Log
 
-- **Last updated:** 2026-12-20
+- **Last updated:** 2026-12-21
 - **Current stage:** Stage 6 — quotes, revisions, acceptance/contact consent, accepted-shop access, notifications, expiry CLI, and mobile quote/comparison flows implemented locally and pushed to GitHub; Stage 7 next
 - **Application code:** Flutter auth, catalogue, request, shop, quote, and notification flows plus FastAPI auth/users/catalogue/request/business/shop/quote/notification APIs and operator CLIs exist
 
@@ -489,6 +489,19 @@ Stage 7 — hardening and pilot:
 3. Verify CI on GitHub and address any workflow drift.
 4. Complete accessibility, 200% text scale, low-end device, and slow-network QA; build a signed APK.
 5. Onboard pilot shops and run the pilot measurement plan.
+
+## 2026-12-21 — CI dependency audit fix
+
+### Completed
+
+- Inspected the first completed GitHub Actions run on `main` (`19915ed`): both application jobs passed their format, lint, type-check, migration/drift, test, analyze, APK-build, and Flutter test steps. The only failure was the Backend job's `pip-audit` step.
+- Reproduced the audit locally: `pip-audit` reported 42 known vulnerabilities in Pillow `12.3.0`, all fixed in `13.0.0`.
+- Updated `backend/pyproject.toml` to `pillow>=13.0.0,<14.0.0` and regenerated `backend/uv.lock` with Pillow `13.0.0`.
+
+### Verification executed
+
+- Backend: `uv run pip-audit` reports no known vulnerabilities; `uv run ruff format --check .`, `uv run ruff check .`, and `uv run mypy app tests` are clean; `uv run pytest -q` reports `131 passed` against PostgreSQL 16.16.
+- Remote CI for the dependency-fix commit was triggered by the push and had not been confirmed when this entry was written.
 
 ## Log rules
 
