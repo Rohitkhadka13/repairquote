@@ -198,7 +198,7 @@ infra/
 3. `infra/docker-compose.yml` and database role bootstrap.
 4. Alembic environment and initial baseline.
 5. `mobile/` Flutter project, theme, router, DI, secure storage skeleton.
-6. CI workflows; `main` is pushed to GitHub, but remote workflow results have not yet been confirmed.
+6. CI workflows; `main` is pushed to GitHub and remote CI run #4 on `61d184e` completed green.
 7. Update setup documentation with tested commands.
 
 ## 6. Naming

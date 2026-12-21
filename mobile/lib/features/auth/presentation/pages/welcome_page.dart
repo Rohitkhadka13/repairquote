@@ -158,7 +158,7 @@ class _BrandHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(width: AppSpacing.md),
-        Text(appName, style: textTheme.titleLarge),
+        Flexible(child: Text(appName, style: textTheme.titleLarge)),
       ],
     );
   }

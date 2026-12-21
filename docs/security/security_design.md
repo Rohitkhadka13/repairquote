@@ -1,7 +1,7 @@
 # RepairQuote — Security Design and Threat Model
 
-- **Status:** Stages 1–6 implemented locally; shop onboarding, operator approval, eligible-request inbox, quotes, revisions, acceptance/contact consent, accepted-shop access, append-only status history, notifications, and expiry CLI included
-- **Last updated:** 2026-12-20
+- **Status:** Stages 1–6 implemented locally; Stage 7 hardening in progress (declared/streamed body limits, staging docs/CORS/header checks, encrypted backup/restore scripts with a local restore drill, Pillow 13.0.0 audit fix, 200% text-scale widget coverage); signed APK, off-host backup scheduling, and pilot remaining
+- **Last updated:** 2026-12-21
 - **Scope:** MVP Android app, FastAPI API, PostgreSQL, private image storage, operator CLI
 
 ## 1. Security goals
@@ -130,6 +130,7 @@ Per-IP and per-user request limits are per-process in the MVP; production also a
 
 - General JSON body: 1 MB.
 - Multipart body: 8,650,752 bytes, with a separate streaming cap of 8 MB per image and a maximum of 3 images per request.
+- Body limits are enforced for both the declared `Content-Length` header and streamed request chunks; invalid `Content-Length` returns `400`, and declared or chunked/understated-length bodies above the JSON or multipart cap return `413` (`urn:repairquote:error:request-too-large`) with `Connection: close`.
 - Image input: decoded JPEG/PNG/WebP, at most 40 megapixels and 12,000 px on either edge; output bounded to 1600 px on the longest edge as JPEG quality 82.
 - Description: 2,000 characters.
 - Notes/conditions: 1,000 characters each.
@@ -143,8 +144,9 @@ Per-IP and per-user request limits are per-process in the MVP; production also a
 
 - HTTPS with HSTS in deployment.
 - `X-Content-Type-Options: nosniff`.
-- Frame denial and strict referrer policy where relevant.
-- No wildcard CORS. Mobile clients do not need CORS; add an explicit allowlist only for a future web client.
+- Frame denial (`X-Frame-Options: DENY`), `Referrer-Policy: no-referrer`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`.
+- No wildcard CORS and no CORS headers by default. Mobile clients do not need CORS; add an explicit allowlist only for a future web client.
+- OpenAPI docs (`/docs`, `/redoc`, `/openapi.json`) are served only in development/test; staging and production return `404` Problem Details (integration-tested for staging).
 - RFC 9457 Problem Details with safe messages.
 - Generic 500 response plus correlation ID.
 - 401 for invalid auth; 403 for missing function-level role; 404 for inaccessible objects.
@@ -178,8 +180,8 @@ Per-IP and per-user request limits are per-process in the MVP; production also a
 - TLS in production; verify certificates where supported.
 - Parameterized ORM queries only.
 - Separate development, staging, and production credentials/databases.
-- Nightly encrypted database and image-volume backups; monthly restore test.
-- Backups contain PII and are access-controlled.
+- Nightly encrypted database and image-volume backups; monthly restore test. `infra/backup/backup.sh` and `infra/backup/restore.sh` (runbook in `infra/backup/README.md`) implement OpenSSL AES-256-CBC/PBKDF2 (200,000 iterations) encryption, `0600` passphrase files, `0700` directories, `0600` artifacts, SHA-256 sidecars, and restore guards against non-empty targets and checksum mismatches. Both a schema/image drill at `0006_quotes` and a data drill at `0005_businesses` upgraded to `0006_quotes` passed locally; off-host scheduling and production key custody remain operator tasks.
+- Backups contain PII and are access-controlled; dumps, artifacts, and passphrase files must stay outside the repository.
 - Migrations are backed up and reviewed; no manual production schema edits.
 - Retention and anonymization are enforced by jobs and documented.
 - RLS deferred; revisit when multi-tenant/regulatory pressure justifies it. App-layer policies remain mandatory regardless.
@@ -248,12 +250,12 @@ Per-IP and per-user request limits are per-process in the MVP; production also a
 - [ ] Authorization matrix reviewed and IDOR tests pass.
 - [ ] Token rotation/reuse/logout tests pass.
 - [ ] Upload validation, re-encode, EXIF stripping, and access tests pass.
-- [ ] Rate limits and body limits verified.
+- [x] Rate limits and body limits verified (declared and streamed JSON/multipart caps covered by unit/integration tests).
 - [ ] Error responses and logs contain no secrets/PII.
 - [ ] Production secrets are injected, not committed.
 - [ ] Database roles verified; app cannot alter schema or audit history.
-- [ ] Backups encrypted and a restore has been demonstrated.
-- [ ] HTTPS, HSTS, CORS, and docs exposure verified.
-- [ ] Dependency audit reviewed.
+- [x] Backups encrypted and a restore has been demonstrated locally (off-host scheduling and production key custody still required).
+- [ ] HTTPS, HSTS, CORS, and docs exposure verified (CORS absence and staging docs `404`s are integration-tested; TLS/HSTS termination is deployment verification).
+- [x] Dependency audit reviewed (`pip-audit` clean after Pillow 13.0.0 upgrade; remote CI audit step green).
 - [ ] Privacy policy, terms, and estimate disclaimers published.
 - [ ] Manual abuse/support process documented.

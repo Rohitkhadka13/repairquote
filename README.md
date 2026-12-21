@@ -2,7 +2,7 @@
 
 RepairQuote helps smartphone owners in Nepal request indicative repair estimates from local repair shops before visiting them.
 
-> **Status: Stage 6 — quotes, acceptance, and notifications.** Accounts, sessions, the seeded Nepal device/repair/area catalogue, repair requests with server-backed draft resume and private photos, pending shop onboarding, CLI-only operator approval/suspension, owner-scoped profile/categories/service areas, a privacy-safe inbox for active shops, quote submission and immutable revisions, customer comparison/sorting, acceptance with optional phone-sharing consent, accepted-shop request/image access, in-app notifications, and the idempotent expiry CLI are implemented locally and pushed to GitHub. Stage 7 hardening and pilot is next.
+> **Status: Stage 7 — hardening and pilot in progress.** Accounts, sessions, the seeded Nepal device/repair/area catalogue, repair requests with server-backed draft resume and private photos, pending shop onboarding, CLI-only operator approval/suspension, owner-scoped profile/categories/service areas, a privacy-safe inbox for active shops, quote submission and immutable revisions, customer comparison/sorting, acceptance with optional phone-sharing consent, accepted-shop request/image access, in-app notifications, and the idempotent expiry CLI are implemented and pushed to GitHub. Stage 7 hardening now adds declared and streamed body-size enforcement, staging docs/CORS/security-header checks, encrypted backup/restore scripts with a completed local restore drill, a clean `pip-audit` after the Pillow 13.0.0 upgrade, remote CI run #4 green on `61d184e`, and a 200% text-scale widget suite. Remaining: signed APK, physical-device/slow-network/screen-reader QA, and the 3–5 shop pilot.
 
 ## Product promise
 
@@ -79,7 +79,7 @@ repairquote/
 ├── mobile/                   # Flutter Android app
 ├── backend/                  # FastAPI modular monolith and Alembic
 ├── docs/                     # Product, architecture, security, API, testing
-├── infra/                    # Local Compose, database bootstrap
+├── infra/                    # Local Compose, DB bootstrap, backup/restore scripts
 ├── .github/workflows/        # CI
 ├── Makefile
 └── .editorconfig
@@ -124,4 +124,4 @@ repairquote/
 
 ## Development stages
 
-Stages 1–6 are implemented locally and pushed to GitHub. Stage 4 adds repair requests and private image upload; Stage 5 adds pending shop onboarding, CLI-only approval/suspension/closure, owner-scoped profile/category/service-area editing, and the eligible-request inbox with privacy-safe request views and eligible-shop photo access; Stage 6 adds quote submission, immutable revisions with explicit customer approval, customer comparison/sorting, acceptance with optional phone-sharing consent, accepted-shop request/image access, in-app notifications with unread badges, and the idempotent expiry CLI (`uv run python -m app.cli.expire_quotes`). Stage 7 hardening and pilot is next. See the [roadmap](docs/development/roadmap.md) and [development log](docs/development/development_log.md).
+Stages 1–6 are implemented and pushed to GitHub, and Stage 7 hardening is in progress. Stage 4 adds repair requests and private image upload; Stage 5 adds pending shop onboarding, CLI-only approval/suspension/closure, owner-scoped profile/category/service-area editing, and the eligible-request inbox with privacy-safe request views and eligible-shop photo access; Stage 6 adds quote submission, immutable revisions with explicit customer approval, customer comparison/sorting, acceptance with optional phone-sharing consent, accepted-shop request/image access, in-app notifications with unread badges, and the idempotent expiry CLI (`uv run python -m app.cli.expire_quotes`). Stage 7 adds streamed/declared body caps, staging docs/CORS/header tests, encrypted backup/restore under [`infra/backup`](infra/backup/README.md) with a completed local restore drill, the Pillow 13.0.0 audit fix, and 200% text-scale widget coverage; signed APK, device QA, and the pilot remain. See the [roadmap](docs/development/roadmap.md) and [development log](docs/development/development_log.md).

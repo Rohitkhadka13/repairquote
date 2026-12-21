@@ -1,7 +1,7 @@
 # Development Log
 
 - **Last updated:** 2026-12-21
-- **Current stage:** Stage 6 — quotes, revisions, acceptance/contact consent, accepted-shop access, notifications, expiry CLI, and mobile quote/comparison flows implemented locally and pushed to GitHub; Stage 7 next
+- **Current stage:** Stage 7 — hardening and pilot in progress: body-limit enforcement, docs/CORS/header checks, encrypted backup/restore scripts with a local restore drill, Pillow dependency audit fix, and a 200% text-scale widget suite are implemented and verified locally; remote CI run #4 on `61d184e` is green; signed APK and device/pilot QA remain
 - **Application code:** Flutter auth, catalogue, request, shop, quote, and notification flows plus FastAPI auth/users/catalogue/request/business/shop/quote/notification APIs and operator CLIs exist
 
 ## 2026-12-10 — Stage 0
@@ -501,7 +501,45 @@ Stage 7 — hardening and pilot:
 ### Verification executed
 
 - Backend: `uv run pip-audit` reports no known vulnerabilities; `uv run ruff format --check .`, `uv run ruff check .`, and `uv run mypy app tests` are clean; `uv run pytest -q` reports `131 passed` against PostgreSQL 16.16.
-- Remote CI for the dependency-fix commit was triggered by the push and had not been confirmed when this entry was written.
+- Remote CI: GitHub Actions run #4 on `61d184e` completed successfully with both the Backend (including `pip-audit`) and Mobile jobs green.
+
+## 2026-12-21 — Stage 7 hardening (in progress)
+
+### Completed
+
+- Remote CI: confirmed GitHub Actions run #4 on `61d184e` finished with both Mobile and Backend jobs `success`.
+- Request-body hardening: replaced the `BaseHTTPMiddleware` body-limit wrapper with a pure ASGI `BodySizeLimitMiddleware`. `POST`/`PUT`/`PATCH` still reject invalid `Content-Length` (`400`) and oversized declared bodies (`413` Problem Details with `Connection: close`), and now also count streamed `http.request` chunks so chunked or understated-`Content-Length` bodies over the JSON/multipart cap return the same `413` (`urn:repairquote:error:request-too-large`) instead of bypassing the limit. Added 7 unit tests in `tests/unit/test_middleware.py` covering chunked JSON at/over limit, chunked multipart at/over limit, understated and invalid `Content-Length`, and declared multipart caps.
+- Headers/docs/CORS: added integration assertions that a staging app returns `404` Problem Details for `/docs`, `/openapi.json`, and `/redoc`, that cross-origin preflight and simple requests receive no `Access-Control-Allow-Origin` header, and that `Permissions-Policy` is returned alongside the existing security headers.
+- Backups: added `infra/backup/backup.sh`, `infra/backup/restore.sh`, and `infra/backup/README.md` — encrypted PostgreSQL custom-format dumps and private-image tar archives using OpenSSL AES-256-CBC (PBKDF2, 200,000 iterations), a `0600` passphrase file outside the repo, `0700` directories and `0600` artifacts, SHA-256 sidecars, and restore refusal guards (optional `ALLOW_RESTORE_OVERWRITE=1` / `ALLOW_IMAGES_MERGE=1`).
+- Backup/restore drill (local PostgreSQL 16.16): schema/image drill restored the migrated `repairquote_test` database (`0006_quotes`) into a fresh scratch database (19 tables, runtime `repairquote_app` retained only `SELECT`/`INSERT` on the history tables, checksums and file modes matched). Data drill restored the development database at `0005_businesses` into a fresh scratch database (15 tables, 103 rows identical) and then upgraded the restored copy to `0006_quotes` (19 tables, history grants intact). Refusal checks passed for a non-empty target database, tampered checksum, and group-readable passphrase file. No backup artifacts or credentials were written into the repository.
+- Accessibility: added `mobile/test/widget/text_scale_test.dart` (11 tests) rendering auth, home, notifications, request wizard/detail, customer estimates/quote detail, shop onboarding/inbox/quote form/estimates on a 360×640 phone at 200% text scale. Fixed the overflows and cramped rows it found: flexible brand header in `welcome_page.dart`, wizard step/saving header, home request header and loading row, request summary card status and photo rows, request detail photo header, notification mark-all action (now an `IconButton` with the localized tooltip), and wrapped customer estimate icon-text row.
+- Dependency and secret audit: Pillow 13.0.0 upgrade resolved all `pip-audit` findings; `pip-audit` reports no known vulnerabilities. `git ls-files` contains no `.env`, `local.properties`, keystores, private keys, dumps, build outputs, or image storage, and a scan of tracked files found no obvious credential/private-key markers.
+
+### Verification executed
+
+- Backend (PostgreSQL 16.16 test database at `0006_quotes`): `uv run ruff format --check .`, `uv run ruff check .`, and `uv run mypy app tests` clean; `uv run pytest -q` reports `141 passed`; `uv run alembic current` reports `0006_quotes (head)`; `uv run alembic check` found no new upgrade operations; `uv run pip-audit` reports no known vulnerabilities.
+- Mobile: `dart format --output=none --set-exit-if-changed lib test` clean; `flutter analyze` no issues; `flutter test` reports `274 passed` (including the 11 new 200% text-scale tests); `flutter build apk --debug` succeeded.
+- Remote: run #4 on `61d184e` is green. The Stage 7 hardening changes above were not yet pushed when this entry was written; confirm the next remote run after pushing.
+
+### Environment notes and unverified items
+
+- Docker Compose remains unexecuted locally (Docker is unavailable on the workstation). On macOS Homebrew, globally linked libpq 18 tools fail a PostgreSQL 16 restore with `unrecognized configuration parameter "transaction_timeout"`; invoke the scripts with `/opt/homebrew/opt/postgresql@16/bin` first in `PATH` (documented in `infra/backup/README.md`).
+- Remaining Stage 7 items: signed release APK and install instructions (no release keystore/credentials configured); physical-device Stages 5–6 smoke test after restarting the stale local `uvicorn`; entry-level Android/slow-network/offline QA; screen-reader pass; off-host backup scheduling and key custody; 3–5 shop pilot onboarding.
+- Email verification/password reset remain blocked on a transactional-email provider; draft/image retention cleanup jobs and scheduled expiry cron remain manual; per-IP/per-user throttles remain per-process.
+
+### Decisions
+
+- Body-size enforcement counts both declared `Content-Length` and streamed bytes, and signals the streamed cap with Starlette's `HTTPException(413)` from the wrapped `receive` so FastAPI's body parser preserves the `413` Problem Details instead of converting it to a generic `400`; invalid `Content-Length` stays `400`.
+- Backups encrypt each artifact with OpenSSL AES-256-CBC/PBKDF2 using an operator-held `0600` passphrase file; restore defaults to a fresh database and refuses non-empty targets unless `ALLOW_RESTORE_OVERWRITE=1`.
+- 200% text-scale coverage uses a 360×640 viewport with `textScaleFactorTestValue = 2.0`; header/action rows use `Wrap`/`Expanded`/`Flexible`, and the notifications mark-all action uses an `IconButton` to keep the AppBar usable.
+
+### Next
+
+1. Commit and push the hardening changes; confirm the next GitHub Actions run is green.
+2. Configure release signing outside the repository, build and distribute a signed APK with install instructions.
+3. Restart local `uvicorn`, run the Stages 5–6 physical-device smoke test, entry-level slow-network/offline QA, and screen-reader pass.
+4. Schedule off-host encrypted backups from `infra/backup` and run an off-host restore drill.
+5. Onboard 3–5 pilot shops and start the four-week measurement window.
 
 ## Log rules
 

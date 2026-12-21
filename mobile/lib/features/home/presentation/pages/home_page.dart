@@ -218,7 +218,9 @@ class _RequestsSnapshot extends StatelessWidget {
             child: CircularProgressIndicator(strokeWidth: 2),
           ),
           const SizedBox(width: AppSpacing.sm),
-          Text(l10n.homeRequestsLoading, style: textTheme.bodyMedium),
+          Expanded(
+            child: Text(l10n.homeRequestsLoading, style: textTheme.bodyMedium),
+          ),
         ],
       );
     }
@@ -240,10 +242,13 @@ class _RequestsSnapshot extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
             children: [
               Text(l10n.homeRequestsTitle, style: textTheme.titleMedium),
-              const Spacer(),
               TextButton(
                 key: const ValueKey('home-see-all-requests'),
                 onPressed: onSeeAll,

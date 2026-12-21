@@ -1,7 +1,7 @@
 # RepairQuote — Development Roadmap
 
-- **Status:** Stages 1–6 implemented locally and pushed to GitHub; Stage 7 hardening and pilot next
-- **Last updated:** 2026-12-20
+- **Status:** Stages 1–6 implemented and pushed to GitHub; Stage 7 hardening in progress (streamed/declared body limits, staging docs/CORS/header checks, encrypted backup/restore scripts with local restore drill, Pillow 13.0.0 audit fix, remote CI run #4 green, 200% text-scale widget suite); signed APK, device QA, and 3–5 shop pilot next
+- **Last updated:** 2026-12-21
 - **Assumption:** 2–3 focused hours per day, AI-assisted implementation, mandatory human review
 
 ## 1. Estimates
@@ -43,7 +43,7 @@
 
 **Acceptance:** session restores after app restart; refresh rotation works; reuse revokes family; logging out clears state; tests pass.
 
-**Status:** implemented locally. Backend and Flutter test suites pass, the debug APK builds, and migrations are drift-free. A device smoke test and the first remote CI run remain pending.
+**Status:** implemented locally. Backend and Flutter test suites pass, the debug APK builds, and migrations are drift-free. A device smoke test remains pending; remote CI is green.
 
 ## 4. Stage 3 — Catalogue
 
@@ -54,7 +54,7 @@
 
 **Acceptance:** user can select a seeded model and area; unlisted model fallback works; catalogue changes are seed/CLI-only.
 
-**Status:** implemented locally. The public catalogue API, versioned fixture, idempotent importer, and authenticated Flutter selection screen are complete. A user can select a seeded model, repair category, and area, or enter an unlisted device. Backend and Flutter suites pass, and a device smoke test confirmed live seeded selection through the summary on an Android 15 emulator. The unlisted-device field was not exercised on-device, and the first remote CI run remains pending.
+**Status:** implemented locally. The public catalogue API, versioned fixture, idempotent importer, and authenticated Flutter selection screen are complete. A user can select a seeded model, repair category, and area, or enter an unlisted device. Backend and Flutter suites pass, and a device smoke test confirmed live seeded selection through the summary on an Android 15 emulator. The unlisted-device field was not exercised on-device; remote CI is green.
 
 ## 5. Stage 4 — Repair requests and images
 
@@ -65,7 +65,7 @@
 
 **Acceptance:** a consumer submits a request with up to three photos; another user cannot access any part of it; draft survives app restart.
 
-**Status:** implemented locally. The backend supports partial drafts, idempotent creation, editing, submit, cancel, lazy 14-day expiry, image validation/re-encoding/metadata stripping, private storage, authenticated image serving, and owner-only access with 404 for other users. The Flutter app has a four-step wizard, server-backed draft resume, photo picking/compression/upload with retry/delete, a request list, and owner-scoped detail. Backend and Flutter suites pass, Ruff/mypy are clean, migrations are drift-free, and the debug APK builds. A physical-device smoke test on a vivo 1906 (Android 11) confirmed registration, live catalogue selection, draft creation, gallery photo picking, authenticated image display, draft resume after app restart, submit, detail, and the request list. Cleanup jobs for draft/image retention, an in-app audit history, and the first remote CI run remain pending.
+**Status:** implemented locally. The backend supports partial drafts, idempotent creation, editing, submit, cancel, lazy 14-day expiry, image validation/re-encoding/metadata stripping, private storage, authenticated image serving, and owner-only access with 404 for other users. The Flutter app has a four-step wizard, server-backed draft resume, photo picking/compression/upload with retry/delete, a request list, and owner-scoped detail. Backend and Flutter suites pass, Ruff/mypy are clean, migrations are drift-free, and the debug APK builds. A physical-device smoke test on a vivo 1906 (Android 11) confirmed registration, live catalogue selection, draft creation, gallery photo picking, authenticated image display, draft resume after app restart, submit, detail, and the request list. Cleanup jobs for draft/image retention and an in-app audit history remain pending; remote CI is green.
 
 ## 6. Stage 5 — Shop onboarding and inbox
 
@@ -77,7 +77,7 @@
 
 **Acceptance:** pending/suspended shops cannot quote; approved shop sees only eligible open requests and no customer identity.
 
-**Status:** implemented locally. Migration `0005_businesses` adds businesses, active owner memberships, primary locations, service areas, and repair categories with partial unique indexes for one active owner per business and one actively owned business per user. Businesses start `pending`; owners can view their profile in any status and edit profile, categories, and service areas while `pending`, `active`, or `suspended` (not after closure). Business status and admin flags are changed only through the server CLI: `approve`/`suspend`/`close` require an active platform-admin operator account, admin promotion/demotion is CLI-only, and status changes emit structured logs. The shop inbox requires an active business and filters open, unexpired submitted requests by service area and repair category, excluding requests from any business member; shop views omit customer identity and contact details. Eligible active shops can read eligible request images; ineligible or non-active callers retain `404`, and accepted-shop access was deferred to Stage 6 (now delivered). The Flutter app adds onboarding, pending/active/suspended/closed dashboards, profile editing, a locally locked inbox for non-active shops, and privacy-safe inbox/detail screens with authenticated photo loading. At Stage 5 completion, backend (`117 passed`) and mobile (`154 passed`) suites passed, migrations were drift-free, and the debug APK built. Stage 5 has not yet been smoke-tested on a physical device; remote CI and Docker Compose remain unrun.
+**Status:** implemented locally. Migration `0005_businesses` adds businesses, active owner memberships, primary locations, service areas, and repair categories with partial unique indexes for one active owner per business and one actively owned business per user. Businesses start `pending`; owners can view their profile in any status and edit profile, categories, and service areas while `pending`, `active`, or `suspended` (not after closure). Business status and admin flags are changed only through the server CLI: `approve`/`suspend`/`close` require an active platform-admin operator account, admin promotion/demotion is CLI-only, and status changes emit structured logs. The shop inbox requires an active business and filters open, unexpired submitted requests by service area and repair category, excluding requests from any business member; shop views omit customer identity and contact details. Eligible active shops can read eligible request images; ineligible or non-active callers retain `404`, and accepted-shop access was deferred to Stage 6 (now delivered). The Flutter app adds onboarding, pending/active/suspended/closed dashboards, profile editing, a locally locked inbox for non-active shops, and privacy-safe inbox/detail screens with authenticated photo loading. At Stage 5 completion, backend (`117 passed`) and mobile (`154 passed`) suites passed, migrations were drift-free, and the debug APK built. Stage 5 has not yet been smoke-tested on a physical device; Docker Compose remains unexecuted locally, and remote CI is green.
 
 ## 7. Stage 6 — Quotes and comparison
 
@@ -91,7 +91,7 @@
 
 **Acceptance:** complete consumer → request → shop quote → compare → accept → revision journey works; one accepted quote maximum; no silent changes.
 
-**Status:** implemented locally. Migration `0006_quotes` adds quotes with server-generated stored totals, append-only `quote_status_history` and `repair_request_status_history` with runtime-role `SELECT`/`INSERT` only, and in-app `notifications`. Partial unique indexes enforce one current submitted quote per business/request, one accepted quote per request, and at most one current submitted successor per quote. Backend endpoints cover customer comparison/detail/history, accept/decline with phone-sharing consent, pending-revision approval/decline, shop submission/withdrawal/revision/history, accepted-shop request/image access, quote-relationship public business profiles, and owner-scoped notification listing/read actions. Expiry is enforced lazily and persisted idempotently by `uv run python -m app.cli.expire_quotes`; quote submission and revision share a 10/day/shop throttle. The Flutter app adds quote comparison with client-side sorting, quote detail with accept/decline sheets and consent, revision approval/decline, shop quote form/history/detail/withdraw, and an app-level notification inbox with unread badges. Backend (`131 passed`) and mobile (`263 passed`) suites pass, Ruff/mypy are clean, migrations are drift-free, and the debug APK builds. Stages 5–6 have not yet been smoke-tested on a physical device after restarting the local API; the end-of-Stage-6 human authorization-matrix and quote state-machine review, confirmation of the remote CI run, Docker Compose verification, and Stage 7 hardening/pilot remain pending.
+**Status:** implemented locally. Migration `0006_quotes` adds quotes with server-generated stored totals, append-only `quote_status_history` and `repair_request_status_history` with runtime-role `SELECT`/`INSERT` only, and in-app `notifications`. Partial unique indexes enforce one current submitted quote per business/request, one accepted quote per request, and at most one current submitted successor per quote. Backend endpoints cover customer comparison/detail/history, accept/decline with phone-sharing consent, pending-revision approval/decline, shop submission/withdrawal/revision/history, accepted-shop request/image access, quote-relationship public business profiles, and owner-scoped notification listing/read actions. Expiry is enforced lazily and persisted idempotently by `uv run python -m app.cli.expire_quotes`; quote submission and revision share a 10/day/shop throttle. The Flutter app adds quote comparison with client-side sorting, quote detail with accept/decline sheets and consent, revision approval/decline, shop quote form/history/detail/withdraw, and an app-level notification inbox with unread badges. Backend (`141 passed` after Stage 7 hardening tests) and mobile (`274 passed`) suites pass, Ruff/mypy/format are clean, migrations are drift-free, and the debug APK builds. Stages 5–6 have not yet been smoke-tested on a physical device after restarting the local API; the end-of-Stage-6 human authorization-matrix and quote state-machine review, Docker Compose verification, signed release APK, and Stage 7 pilot remain pending. Remote CI run #4 on `61d184e` is green.
 
 ## 8. Stage 7 — Hardening and pilot
 
@@ -103,6 +103,8 @@
 - Signed APK and installation instructions.
 - Onboard 3–5 shops; seed catalogue; run 20–30 requests over four weeks.
 - Measure time-to-first-quote, response rate, acceptance rate, revisions, and incidents.
+
+**Status:** hardening in progress. Completed and verified locally: pure ASGI `BodySizeLimitMiddleware` enforcing declared and streamed JSON/multipart caps with `413` Problem Details (`tests/unit/test_middleware.py`); staging `/docs`/`/openapi.json`/`/redoc` `404` tests, no CORS headers, and `Permissions-Policy` assertions (`tests/integration/test_health.py`); Pillow `13.0.0` upgrade with clean `pip-audit`; encrypted `infra/backup/backup.sh` and `restore.sh` runbook with local schema/image (`0006_quotes`) and data (`0005_businesses` → `0006_quotes`) restore drills plus refusal checks; tracked-file path/secret audit clean; `mobile/test/widget/text_scale_test.dart` with 11 widget tests at 360×640 and 200% text scale, fixing overflowing rows across auth, home, request, quote, and shop screens; remote GitHub Actions run #4 on `61d184e` green. Current local totals: backend `141 passed`, mobile `274 passed`, debug APK builds. Remaining: release signing/keystore and signed APK with install instructions; restart local `uvicorn` and run Stage 5–6 physical-device smoke, entry-level/slow-network QA, and screen-reader pass; schedule off-host encrypted backups; onboard 3–5 pilot shops and run the four-week measurement window; Docker Compose remains unexecuted locally.
 
 ## 9. Scope cut order
 

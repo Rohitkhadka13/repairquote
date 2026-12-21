@@ -287,20 +287,27 @@ class _ProgressHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                l10n.wizardStepProgress(
-                  current: state.stepNumber,
-                  total: state.totalSteps,
+              Expanded(
+                child: Text(
+                  l10n.wizardStepProgress(
+                    current: state.stepNumber,
+                    total: state.totalSteps,
+                  ),
+                  style: Theme.of(context).textTheme.labelLarge,
                 ),
-                style: Theme.of(context).textTheme.labelLarge,
               ),
-              const Spacer(),
-              if (state.isSaving)
-                Text(
-                  l10n.wizardSaving,
-                  style: Theme.of(context).textTheme.labelMedium,
+              if (state.isSaving) ...[
+                const SizedBox(width: AppSpacing.sm),
+                Flexible(
+                  child: Text(
+                    l10n.wizardSaving,
+                    textAlign: TextAlign.end,
+                    style: Theme.of(context).textTheme.labelMedium,
+                  ),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: AppSpacing.sm),

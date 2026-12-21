@@ -109,16 +109,19 @@ class _NotificationsPageState extends State<NotificationsPage> {
         title: Text(l10n.notificationsTitle),
         actions: [
           if (state.items.isNotEmpty && state.hasUnread)
-            TextButton(
+            IconButton(
               key: const ValueKey('notifications-mark-all'),
+              tooltip: l10n.notificationsMarkAll,
               onPressed: state.isMarkingAll
                   ? null
                   : () => unawaited(_markAllRead()),
-              child: Text(
-                state.isMarkingAll
-                    ? l10n.notificationsMarkingAll
-                    : l10n.notificationsMarkAll,
-              ),
+              icon: state.isMarkingAll
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.done_all),
             ),
         ],
       ),

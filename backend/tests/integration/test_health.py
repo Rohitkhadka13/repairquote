@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.core.config import Settings
+from app.core.config import AppEnvironment, Settings
 from app.main import create_app
 
 
@@ -69,7 +69,35 @@ def test_security_headers_are_present(client: TestClient) -> None:
     assert response.headers["X-Content-Type-Options"] == "nosniff"
     assert response.headers["X-Frame-Options"] == "DENY"
     assert response.headers["Referrer-Policy"] == "no-referrer"
+    assert response.headers["Permissions-Policy"] == "camera=(), microphone=(), geolocation=()"
     assert response.headers["Cache-Control"] == "no-store"
+
+
+def test_docs_and_openapi_are_disabled_outside_development_and_test(
+    test_settings: Settings,
+) -> None:
+    app = _test_app(test_settings.model_copy(update={"app_env": AppEnvironment.staging}))
+
+    with TestClient(app) as client:
+        for path in ("/docs", "/openapi.json", "/redoc"):
+            response = client.get(path)
+
+            assert response.status_code == 404
+            assert response.json()["type"] == "urn:repairquote:error:not-found"
+
+
+def test_no_cors_headers_are_returned_for_cross_origin_callers(client: TestClient) -> None:
+    headers = {
+        "Origin": "https://evil.example",
+        "Access-Control-Request-Method": "GET",
+    }
+
+    preflight = client.options("/healthz", headers=headers)
+    simple = client.get("/healthz", headers={"Origin": "https://evil.example"})
+
+    assert preflight.status_code == 405
+    assert "access-control-allow-origin" not in preflight.headers
+    assert "access-control-allow-origin" not in simple.headers
 
 
 def test_readyz_returns_ready_when_database_check_succeeds(

@@ -3,10 +3,11 @@ import re
 import time
 import uuid
 
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.requests import Request
 from starlette.responses import Response
-from starlette.types import ASGIApp
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.logging import request_id_var
 from app.core.problem_details import problem_response
@@ -56,12 +57,14 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
             request_id_var.reset(token)
 
 
-class BodySizeLimitMiddleware(BaseHTTPMiddleware):
-    """Rejects declared request bodies above the configured limit.
+class BodySizeLimitMiddleware:
+    """Rejects declared or streamed request bodies above the configured limit.
 
-    Multipart uploads have a larger, separately configured allowance. Streaming
-    reads inside the image pipeline enforce the per-image cap even when a
-    request omits Content-Length.
+    Multipart uploads have a larger, separately configured allowance. The
+    Content-Length header is checked first for an early rejection, and the ASGI
+    receive stream is counted as well so chunked bodies without a declared
+    length cannot bypass the cap. Streaming reads inside the image pipeline
+    still enforce the per-image cap.
     """
 
     def __init__(
@@ -70,36 +73,40 @@ class BodySizeLimitMiddleware(BaseHTTPMiddleware):
         max_body_bytes: int,
         max_multipart_body_bytes: int,
     ) -> None:
-        super().__init__(app)
+        self.app = app
         self.max_body_bytes = max_body_bytes
         self.max_multipart_body_bytes = max_multipart_body_bytes
 
-    async def dispatch(
-        self,
-        request: Request,
-        call_next: RequestResponseEndpoint,
-    ) -> Response:
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        request = Request(scope, receive=receive)
+        content_type = request.headers.get("content-type", "")
+        limit = (
+            self.max_multipart_body_bytes
+            if content_type.lower().startswith("multipart/form-data")
+            else self.max_body_bytes
+        )
+
         if request.method in {"POST", "PUT", "PATCH"}:
             content_length = request.headers.get("content-length")
             if content_length is not None:
                 try:
                     declared_length = int(content_length)
                 except ValueError:
-                    return problem_response(
+                    response = problem_response(
                         status_code=400,
                         title="Bad request",
                         detail="The Content-Length header is invalid.",
                         error_type="bad-request",
                         request=request,
                     )
-                content_type = request.headers.get("content-type", "")
-                limit = (
-                    self.max_multipart_body_bytes
-                    if content_type.lower().startswith("multipart/form-data")
-                    else self.max_body_bytes
-                )
+                    await response(scope, receive, send)
+                    return
                 if declared_length > limit:
-                    return problem_response(
+                    response = problem_response(
                         status_code=413,
                         title="Request too large",
                         detail="The request body exceeds the allowed size.",
@@ -107,8 +114,29 @@ class BodySizeLimitMiddleware(BaseHTTPMiddleware):
                         request=request,
                         headers={"Connection": "close"},
                     )
+                    await response(scope, receive, send)
+                    return
 
-        return await call_next(request)
+        received_bytes = 0
+
+        async def limited_receive() -> Message:
+            nonlocal received_bytes
+            message = await receive()
+            if message["type"] == "http.request":
+                received_bytes += len(message.get("body", b""))
+                if received_bytes > limit:
+                    # FastAPI's body reader converts non-HTTP exceptions raised
+                    # by receive() into a generic 400, so signal the cap with
+                    # Starlette's HTTPException: FastAPI re-raises it and the
+                    # registered handler returns the 413 Problem Details body.
+                    raise StarletteHTTPException(
+                        status_code=413,
+                        detail="The request body exceeds the allowed size.",
+                        headers={"Connection": "close"},
+                    )
+            return message
+
+        await self.app(scope, limited_receive, send)
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):

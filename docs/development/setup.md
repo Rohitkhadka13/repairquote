@@ -1,7 +1,7 @@
 # RepairQuote — Local Setup
 
-- **Status:** Stage 6 quotes, acceptance, notifications, and expiry CLI implemented locally and pushed to GitHub; Stage 5–6 device smoke test pending
-- **Last updated:** 2026-12-20
+- **Status:** Stage 7 hardening in progress; Stages 1–6 implemented and pushed to GitHub, body limits/docs/CORS/header checks, encrypted backup/restore scripts with local drill, and 200% text-scale suite verified locally, remote CI run #4 green; signed APK and device/pilot QA pending
+- **Last updated:** 2026-12-21
 - **Platforms:** macOS or Linux for development; Android app and PostgreSQL-backed API
 
 ## 1. Prerequisites
@@ -247,9 +247,13 @@ Never commit real `.env` files, signing keys, or production secrets.
 
 ## 8. Android signing
 
-Pilot release signing is configured in Stage 7. Generate a keystore outside the repository, store credentials in an ignored `key.properties` or CI secret store, and never publish debug-signed builds to pilot users. The application ID is `com.repairquote.app`.
+Pilot release signing is not yet configured. Generate a keystore outside the repository, store credentials in an ignored `key.properties` or CI secret store, and never publish debug-signed builds to pilot users. The application ID is `com.repairquote.app`. The debug APK builds locally; the signed release APK and installation instructions remain open Stage 7 items.
 
-## 9. Common failures
+## 9. Backups and restore
+
+Encrypted PostgreSQL and image backups use `infra/backup/backup.sh` and `infra/backup/restore.sh`; see [infra/backup/README.md](../../infra/backup/README.md) for the runbook, passphrase handling, refusal guards, and the PostgreSQL 16 client `PATH` requirement. Backup artifacts, dumps, and passphrase files must stay outside the repository. A local restore drill passed on 2026-12-21; scheduling, off-host copies, and production key custody remain operator tasks.
+
+## 10. Common failures
 
 - **Emulator cannot reach localhost:** use `10.0.2.2`.
 - **Database authentication failure:** verify the role passwords in `backend/.env` and the initialized volume.
@@ -259,8 +263,8 @@ Pilot release signing is configured in Stage 7. Generate a keystore outside the 
 - **Flutter plugin conflict:** inspect `flutter pub deps` and resolve deliberately; do not blindly upgrade mid-stage.
 - **Image upload returns 5xx or images fail to load:** confirm `IMAGE_STORAGE_DIR` exists or can be created, is writable by the API process, and is not served directly by a web server.
 
-## 10. CI
+## 11. CI
 
 `.github/workflows/ci.yml` runs backend formatting, linting, typing, migrations, drift check, tests, and `pip-audit` against PostgreSQL 16, plus Flutter format, analyze, tests, and a debug APK build on `main`.
 
-The workflow is committed and `main` has been pushed to the remote GitHub repository, which has triggered CI there, but remote workflow results have not yet been confirmed. Local checks are recorded in the [development log](development_log.md); do not claim CI green until the workflow completes successfully on GitHub.
+GitHub Actions run #4 on `61d184e` completed with both Backend and Mobile jobs green. Local checks are recorded in the [development log](development_log.md); after pushing new commits, confirm the new remote run completes successfully before claiming CI green.

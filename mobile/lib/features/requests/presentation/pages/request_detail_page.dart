@@ -244,10 +244,13 @@ class _DetailBody extends StatelessWidget {
               : l10n.requestDetailDescriptionEmpty,
         ),
         const SizedBox(height: AppSpacing.lg),
-        Row(
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.xs,
           children: [
             Text(l10n.requestDetailPhotosTitle, style: textTheme.titleMedium),
-            const Spacer(),
             Text(
               l10n.requestsPhotoCount(count: request.imageCount),
               style: textTheme.bodySmall?.copyWith(

@@ -35,14 +35,18 @@ class RequestSummaryCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
                 children: [
                   RequestStatusChip(status: request.status),
-                  const Spacer(),
                   Text(
                     l10n.requestsUpdated(
                       date: formatRequestDateTime(request.updatedAt),
                     ),
+                    textAlign: TextAlign.end,
                     style: textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
@@ -79,13 +83,14 @@ class RequestSummaryCard extends StatelessWidget {
                     color: colorScheme.onSurfaceVariant,
                   ),
                   const SizedBox(width: AppSpacing.xs),
-                  Text(
-                    l10n.requestsPhotoCount(count: request.imageCount),
-                    style: textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
+                  Expanded(
+                    child: Text(
+                      l10n.requestsPhotoCount(count: request.imageCount),
+                      style: textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
-                  const Spacer(),
                   Icon(
                     Icons.chevron_right,
                     color: colorScheme.onSurfaceVariant,

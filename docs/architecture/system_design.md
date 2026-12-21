@@ -1,7 +1,7 @@
 # RepairQuote — System Design
 
-- **Status:** Stages 1–6 implemented locally (modular monolith, PostgreSQL, private local images, Flutter consumer/shop app, CLI expiry job); Stage 7 hardening/pilot next
-- **Last updated:** 2026-12-20
+- **Status:** Stages 1–6 implemented locally; Stage 7 hardening in progress (streamed/declared body limits, staging docs/CORS/header checks, encrypted backup/restore scripts with local restore drill, 200% text-scale widget coverage); signed APK and pilot remaining
+- **Last updated:** 2026-12-21
 - **Architecture:** Modular monolith
 
 ## 1. Goals and constraints
@@ -82,7 +82,8 @@ MVP deployment target:
 - One PostgreSQL instance.
 - One private image volume/directory.
 - Reverse proxy terminating TLS.
-- Cron/system timer running `uv run python -m app.cli.expire_quotes` (idempotent request/quote expiry persistence); image-retention cleanup and backups remain operational follow-ups.
+- Cron/system timer running `uv run python -m app.cli.expire_quotes` (idempotent request/quote expiry persistence); image-retention cleanup remains an operational follow-up.
+- Scheduled encrypted backups of PostgreSQL and the private image directory using `infra/backup/backup.sh`, with periodic restore drills via `infra/backup/restore.sh` into a fresh scratch database (local drill passed; off-host scheduling and key custody are operator tasks).
 - Android signed APK distributed directly to pilot users.
 
 Why one API worker: in-process rate limits and maintenance jobs are predictable. Scale horizontally only after moving rate limiting and maintenance coordination to shared infrastructure.
@@ -93,7 +94,8 @@ Production constraints:
 - Runtime database role cannot run migrations.
 - API secrets injected through the environment.
 - HTTPS required.
-- OpenAPI/docs disabled or protected in production.
+- OpenAPI/docs disabled outside development/test; staging and production return `404` Problem Details.
+- Request-body caps enforced on both declared `Content-Length` and streamed chunks (JSON 1 MiB, multipart 8,650,752 bytes) with `413` Problem Details.
 - No production data in development.
 
 ## 6. Core flows
