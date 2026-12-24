@@ -75,8 +75,12 @@ jobs:
       - name: Tests
         run: uv run pytest
 
+      # Pillow 13.0.0 has no fixed release yet for CVE-2026-137940
+      # (ImageMath divide/modulo on mode-I TIFF). RepairQuote never uses
+      # ImageMath and rejects TIFF uploads, covered by a regression test.
+      # Remove this exception once a fixed Pillow release is adopted.
       - name: Dependency audit
-        run: uv run pip-audit
+        run: uv run pip-audit --ignore-vuln CVE-2026-137940
 
   mobile:
     name: Mobile

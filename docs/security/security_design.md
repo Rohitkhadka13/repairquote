@@ -1,7 +1,7 @@
 # RepairQuote — Security Design and Threat Model
 
-- **Status:** Stages 1–6 implemented locally; Stage 7 hardening in progress (declared/streamed body limits, staging docs/CORS/header checks, encrypted backup/restore scripts with a local restore drill, Pillow 13.0.0 audit fix, 200% text-scale widget coverage); signed APK, off-host backup scheduling, and pilot remaining
-- **Last updated:** 2026-12-21
+- **Status:** Stages 1–6 implemented locally; Stage 7 hardening, device QA, release-signing pipeline, and pilot plan complete locally; production keystore/off-host backup custody, human accessibility/authorization review, and pilot remaining
+- **Last updated:** 2026-12-24
 - **Scope:** MVP Android app, FastAPI API, PostgreSQL, private image storage, operator CLI
 
 ## 1. Security goals
@@ -181,6 +181,7 @@ Per-IP and per-user request limits are per-process in the MVP; production also a
 - Parameterized ORM queries only.
 - Separate development, staging, and production credentials/databases.
 - Nightly encrypted database and image-volume backups; monthly restore test. `infra/backup/backup.sh` and `infra/backup/restore.sh` (runbook in `infra/backup/README.md`) implement OpenSSL AES-256-CBC/PBKDF2 (200,000 iterations) encryption, `0600` passphrase files, `0700` directories, `0600` artifacts, SHA-256 sidecars, and restore guards against non-empty targets and checksum mismatches. Both a schema/image drill at `0006_quotes` and a data drill at `0005_businesses` upgraded to `0006_quotes` passed locally; off-host scheduling and production key custody remain operator tasks.
+- **Android release signing:** `mobile/android/app/build.gradle.kts` requires operator-supplied `key.properties` via `REPAIRQUOTE_KEY_PROPERTIES` or ignored `mobile/android/key.properties` containing `storeFile`, `storePassword`, `keyAlias`, and `keyPassword`. Release tasks fail at configuration when credentials are absent and never fall back to debug signing. Keystore and properties files live outside Git with `0600` permissions and password-manager custody; release builds require HTTPS (`API_BASE_URL`). A disposable QA key built a v2-signed, non-debuggable release APK that installed on a physical device; the production keystore and real HTTPS endpoint remain operator tasks before distribution.
 - Backups contain PII and are access-controlled; dumps, artifacts, and passphrase files must stay outside the repository.
 - Migrations are backed up and reviewed; no manual production schema edits.
 - Retention and anonymization are enforced by jobs and documented.
@@ -251,11 +252,15 @@ Per-IP and per-user request limits are per-process in the MVP; production also a
 - [ ] Token rotation/reuse/logout tests pass.
 - [ ] Upload validation, re-encode, EXIF stripping, and access tests pass.
 - [x] Rate limits and body limits verified (declared and streamed JSON/multipart caps covered by unit/integration tests).
+- [x] Release signing credentials stay outside Git; release builds fail without properties and reject debug-signing fallback (`flutter build apk --release` verified with an outside-repo QA key and placeholder HTTPS API URL).
+- [ ] Production/pilot release keystore, password-manager custody, and signed APK built with the real HTTPS API endpoint distributed.
 - [ ] Error responses and logs contain no secrets/PII.
 - [ ] Production secrets are injected, not committed.
 - [ ] Database roles verified; app cannot alter schema or audit history.
 - [x] Backups encrypted and a restore has been demonstrated locally (off-host scheduling and production key custody still required).
 - [ ] HTTPS, HSTS, CORS, and docs exposure verified (CORS absence and staging docs `404`s are integration-tested; TLS/HSTS termination is deployment verification).
-- [x] Dependency audit reviewed (`pip-audit` clean after Pillow 13.0.0 upgrade; remote CI audit step green).
+- [x] Dependency audit reviewed (`pip-audit --ignore-vuln CVE-2026-137940` passes with 1 ignored). Pillow `13.0.0` is the latest release and has no fix yet for CVE-2026-137940 (advisory published 2026-12-22; `ImageMath` divide/modulo on crafted mode-I TIFF). RepairQuote does not import/call `ImageMath`, accepts only JPEG/PNG/WebP, and rejects TIFF with `unsupported-format` (regression-tested); remove the ignore once a fixed Pillow release is adopted. Remote CI audit step applies the same explicit ignore.
 - [ ] Privacy policy, terms, and estimate disclaimers published.
 - [ ] Manual abuse/support process documented.
+- [ ] Screen-reader (TalkBack) and physical-device 200% visual pass completed; human end-of-Stage-6 authorization-matrix and quote state-machine review signed off.
+- [ ] Pilot onboarding/measurement completed per [pilot plan](../development/pilot_plan.md) (3–5 shops, 20–30 requests over four weeks, weekly aggregate metrics from `infra/sql/pilot_metrics.sql`, incident log).

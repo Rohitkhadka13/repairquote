@@ -1,7 +1,7 @@
 # RepairQuote — System Design
 
-- **Status:** Stages 1–6 implemented locally; Stage 7 hardening in progress (streamed/declared body limits, staging docs/CORS/header checks, encrypted backup/restore scripts with local restore drill, 200% text-scale widget coverage); signed APK and pilot remaining
-- **Last updated:** 2026-12-21
+- **Status:** Stages 1–6 implemented locally; Stage 7 hardening, device QA, release-signing pipeline, and pilot plan complete locally; production keystore/real HTTPS distribution, off-host backup custody, human accessibility/authorization review, and pilot remaining
+- **Last updated:** 2026-12-24
 - **Architecture:** Modular monolith
 
 ## 1. Goals and constraints

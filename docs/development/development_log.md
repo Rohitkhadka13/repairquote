@@ -1,7 +1,7 @@
 # Development Log
 
-- **Last updated:** 2026-12-21
-- **Current stage:** Stage 7 — hardening and pilot in progress: body-limit enforcement, docs/CORS/header checks, encrypted backup/restore scripts with a local restore drill, Pillow dependency audit fix, and a 200% text-scale widget suite are implemented, verified locally, and pushed; remote CI is green on `82445d7`; signed APK and device/pilot QA remain
+- **Last updated:** 2026-12-24
+- **Current stage:** Stage 7 — hardening complete locally and pilot onboarding/measurement plan ready: hardening/body limits/docs/CORS, backup/restore drill, Pillow audit fix, 200% text-scale suite, physical-device Stages 5–6 smoke and offline/slow-network QA, signed release APK verification, and pilot plan are implemented and verified locally; production keystore/real HTTPS release distribution, human screen-reader/200% and authorization review, off-host backup scheduling, and the 3–5 shop pilot remain
 - **Application code:** Flutter auth, catalogue, request, shop, quote, and notification flows plus FastAPI auth/users/catalogue/request/business/shop/quote/notification APIs and operator CLIs exist
 
 ## 2026-12-10 — Stage 0
@@ -540,6 +540,59 @@ Stage 7 — hardening and pilot:
 3. Restart local `uvicorn`, run the Stages 5–6 physical-device smoke test, entry-level slow-network/offline QA, and screen-reader pass.
 4. Schedule off-host encrypted backups from `infra/backup` and run an off-host restore drill.
 5. Onboard 3–5 pilot shops and start the four-week measurement window.
+
+## 2026-12-22 to 2026-12-24 — Stage 7 device QA, release signing, and pilot plan
+
+### Completed
+
+- Restarted the local API at head `0006_quotes`, seeded disposable local pilot accounts/shop/request data (not tracked), promoted an operator account through the CLI, and approved a pilot business serving New Baneshwor for screen/battery replacement.
+- **Physical-device Stages 5–6 smoke test** on a vivo 1906 (Android 11, 720×1544, 320 dpi) over `adb reverse` to the local API:
+  - Customer and shop flows verified on-device: session login/logout, home/request lists, request detail, estimates comparison and sort controls, quote detail, acceptance sheet with explicit phone-sharing consent, accepted state/consent notice, notifications inbox and tap-to-read navigation.
+  - Shop flow: shop dashboard/profile, estimate list, accepted estimate detail showing customer contact (`Pilot Customer`, phone) only after consent, submit-revision form, revision submission (NPR 17,000, reason “Inspection found display connector damage.”), and waiting-for-customer state.
+  - Customer revision flow: revised-estimate notification, quote detail revision banner, approve-revision sheet, approval. Database confirmed the new revision `accepted`, previous revision `superseded`, request `accepted`, and correct append-only status history.
+  - Second request wizard journey: draft persisted across a picker interruption, submitted a Xiaomi Redmi Note 13 battery-replacement request (no photos) from Step 4 review; shop profile category update to include Battery replacement made the request appear in the eligible inbox with hidden identity; shop quote form submitted NPR 4,000 (labour 1,200, parts 2,800, 1–2 days, original service pack, 90-day warranty, notes/conditions); customer estimates list displayed the quote, field breakdown, expiry, and sorting controls. Synthetic `adb` taps did not select image tiles in vivo DocumentsUI; manual gallery/photo-picker interaction remains for the human QA pass.
+- **Offline/retry QA:** with the API stopped, **My requests** showed `Could not reach RepairQuote...`; tapping **Try again** while still offline kept the error; after restarting the API, **Try again** refreshed an expired access token (`POST /auth/refresh` 200) and loaded requests (`GET /repair-requests` 200), clearing the banner.
+- **Slow-network QA:** routed device traffic through a local delaying TCP proxy (2.5 s and 25 s upstream delays). At 2.5 s the login button showed `Signing in...` at 0.7 s and reached Home by ~5.7 s; a 25 s delayed response exceeded the 20 s Dio receive timeout and surfaced the retry banner instead of hanging. (The device disconnected from USB before further detail-screen slow-network checks; the synthetic-tap limitation on DocumentsUI is noted above.)
+- **Release signing pipeline** in `mobile/android/app/build.gradle.kts`:
+  - Reads credentials from `REPAIRQUOTE_KEY_PROPERTIES` or ignored `mobile/android/key.properties` (`storeFile` absolute or relative to properties file, `storePassword`, `keyAlias`, `keyPassword`).
+  - Fails Gradle configuration for release tasks when properties are missing; creates the release signing config only from those properties and never uses debug keys for release. Debug/profile builds still work without credentials.
+  - Generated a disposable QA keystore and `key.properties` outside the repository at `~/.config/repairquote/android/` (`0700` directory, `0600` files); `git check-ignore` confirms in-repo `mobile/android/key.properties` and `build/` outputs are ignored, and tracked files contain no keystores/keys/APKs.
+  - Built `flutter build apk --release --dart-define=API_BASE_URL=https://api.repairquote.invalid/api/v1 --dart-define=APP_ENV=production` with `REPAIRQUOTE_KEY_PROPERTIES` pointing outside the repo. Verified missing-properties failure, `apksigner verify` v2 signature with the QA certificate, non-debuggable package, embedded production HTTPS URL across all ABIs, and installed/launched on the vivo 1906 to the welcome screen. This placeholder-host QA APK is not distributable.
+  - Release build toolchain note: AGP 9.3.1 release lint requires HotSpot JDK 21+; Android Studio JBR 17 crashed with `java.util.List.removeLast()` during `lintVitalAnalyzeRelease`, and IBM Semeru 21 (OpenJ9) crashed with `Flight Recorder is not supported on this VM`. Oracle JDK 22.0.1 succeeded (`flutter config --jdk-dir=...`).
+- **Documentation and pilot operations:** replaced the setup signing placeholder with keystore generation, properties, JDK requirement, build/verify, and installation instructions; added [pilot_plan.md](pilot_plan.md) covering go-live gates, 3–5 shop onboarding, customer onboarding, support/incidents, metric definitions, four-week measurement, and exit cleanup; added aggregate-only `infra/sql/pilot_metrics.sql` (response rate, 24-hour quote rate, median/p90 time to first quote, acceptance rates, revision counts; no PII fields) and tested it with an explicit window against the local dev database.
+
+### Verification executed
+
+- Dependency audit follow-up: on 2026-12-24 `uv run pip-audit` reported `CVE-2026-137940` (`GHSA-rr9w-vmjp-9cg9`, published 2026-12-22, severity Moderate) against Pillow 13.0.0, which is still the latest PyPI release and has no fix version. The advisory affects `PIL.ImageMath` integer divide/modulo on mode-I TIFF pixels. Backend code imports only `PIL.Image`, `ImageOps`, and `UnidentifiedImageError`, never uses `ImageMath`, and allows only JPEG/PNG/WebP uploads. Added a crafted mode-I TIFF rejection assertion (`unsupported-format`) to `tests/integration/test_repair_request_images.py`; kept local/CI audits explicit with `--ignore-vuln CVE-2026-137940` and documented removal once a fixed Pillow release is adopted.
+- **Release/mobile build:** `flutter build apk --debug` and `flutter build apk --release` both succeeded after the signing changes; missing-property release build failed as designed; `apksigner verify --verbose --print-certs`, `aapt2 dump badging`, and `run-as` checks passed on `app-release.apk`; release APK installed and launched on the physical device.
+- Backend (only a TIFF-rejection assertion was added to tests): `uv run ruff format --check .` ("107 files already formatted"), `uv run ruff check .`, and `uv run mypy app tests` clean; `uv run pytest -q` reports `141 passed` against PostgreSQL 16.16; `uv run alembic check` reports no drift at `0006_quotes`; `uv run pip-audit --ignore-vuln CVE-2026-137940` reports no other known vulnerabilities (1 ignored, justification above).
+- Mobile: `dart format --output=none --set-exit-if-changed lib test` clean, `flutter analyze` no issues, `flutter test` reports `274 passed`; debug and signed release APK builds validated as above.
+- Pilot SQL: executed `infra/sql/pilot_metrics.sql` via PostgreSQL 16 `psql` against `repairquote` dev DB with a Dec 22–25 window; both aggregate result sets returned expected values.
+- Latest commit CI run is pending verification after push; the prior hardening commit CI is recorded green.
+- No credentials, keystores, APKs, signing properties, private images, or local DB data are tracked by Git; only placeholder `.env.example` files match sensitive-name scans.
+
+### Environment notes and unverified items
+
+- Device disconnected from USB after the QA sequence, so TalkBack listening pass, physical-device 200% text rendering, manual photo picker/permission-denial/large-file/unsupported-format checks, 3-photo limit, upload failure/remove, draft cancellation, double-tap submit, and session expiry during a form remain human QA items.
+- Production signing keystore/passwords are not provisioned; the pilot release APK must be rebuilt with a production/pilot keystore and the real HTTPS API endpoint. The local QA keystore at `~/.config/repairquote/android` is outside Git and for pipeline verification only.
+- Off-host backup scheduling, off-host restore drill, and production backup passphrase custody remain operator actions; local backup drill evidence is from 2026-12-21.
+- The end-of-Stage-6 human authorization-matrix and quote state-machine review, and the 3–5 shop/four-week pilot, have not been executed. Docker Compose remains unexecuted locally.
+- Local dev DB contains seeded pilot test data and test fixtures only; not committed.
+
+### Decisions
+
+- Release builds never fall back to debug signing; signing properties live outside the repo via env var or ignored in-repo properties file, with clear failure when missing.
+- Release APKs must use HTTPS; the verified QA build intentionally uses a placeholder `.invalid` host and is not distributed.
+- Pilot measurement uses aggregate-only SQL with explicit `[pilot_start, pilot_end)` boundaries and excludes customer-cancelled requests from response/acceptance denominators; incidents are logged separately without PII.
+- Screen-reader/on-device 200% and manual picker edge cases stay explicitly open for a human pass rather than claiming automated synthetic input verified them.
+
+### Next
+
+1. Commit and push Stage 7 release-signing, pilot-plan, SQL, and documentation changes; verify the GitHub Actions run completes green.
+2. Generate the production/pilot signing key with the operator, store credentials in the password manager, rebuild the signed release APK with the real HTTPS API URL, and distribute with SHA-256/version record.
+3. Complete human TalkBack, device 200% text, and remaining manual QA; perform the authorization/state-machine gate review.
+4. Schedule off-host encrypted backups and run an off-host restore drill.
+5. Onboard 3–5 pilot shops, start the four-week window, and record weekly metrics/incidents using `pilot_plan.md` and `infra/sql/pilot_metrics.sql`.
 
 ## Log rules
 

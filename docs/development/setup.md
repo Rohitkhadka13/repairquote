@@ -1,7 +1,7 @@
 # RepairQuote — Local Setup
 
-- **Status:** Stage 7 hardening in progress; Stages 1–6 implemented and pushed to GitHub, body limits/docs/CORS/header checks, encrypted backup/restore scripts with local drill, and 200% text-scale suite verified locally, remote CI run #4 green; signed APK and device/pilot QA pending
-- **Last updated:** 2026-12-21
+- **Status:** Stage 7 in progress; Stages 1–6 implemented and pushed to GitHub, hardening/backup/dependency/200% text-scale checks, physical-device Stages 5–6 smoke and offline/slow-network QA, release-signing pipeline, signed release APK verification, and the pilot onboarding/measurement plan are complete locally; production keystore, remaining manual/off-host/pilot tasks and latest CI verification pending
+- **Last updated:** 2026-12-24
 - **Platforms:** macOS or Linux for development; Android app and PostgreSQL-backed API
 
 ## 1. Prerequisites
@@ -12,6 +12,7 @@
 | Android SDK | 36–37 | `flutter doctor` must pass the Android checks |
 | Python | 3.13 | Installed automatically by `uv` from `backend/.python-version` |
 | uv | 0.13.14+ | Python dependency and virtualenv management |
+| JDK | HotSpot 21/22 | Tested with Oracle JDK 22.0.1 for release builds; see [Android signing](#8-android-signing) |
 | PostgreSQL | 16+ | Docker Compose is the documented default; a local server works too |
 | Docker + Compose | Current | Required only for the Compose database path |
 | Git | Current | |
@@ -110,10 +111,12 @@ uv run ruff format --check .
 uv run ruff check .
 uv run mypy app tests
 uv run pytest
-uv run pip-audit
+uv run pip-audit --ignore-vuln CVE-2026-137940
 ```
 
 Integration tests require the test database. They never fall back to SQLite.
+
+`CVE-2026-137940` is an upstream Pillow advisory (published 2026-12-22) affecting `ImageMath` divide/modulo over crafted mode-I TIFF images through Pillow `13.0.0`; no fixed PyPI release was available at verification time. RepairQuote imports only `Image`/`ImageOps`, allows only JPEG/PNG/WebP uploads (TIFF is rejected with `unsupported-format`, asserted in `tests/integration/test_repair_request_images.py`), and never calls `ImageMath`. The audit exception stays explicit in `setup.md`, CI, and docs until a fixed Pillow release is adopted, then must be removed.
 
 ## 5. Flutter
 
@@ -247,11 +250,86 @@ Never commit real `.env` files, signing keys, or production secrets.
 
 ## 8. Android signing
 
-Pilot release signing is not yet configured. Generate a keystore outside the repository, store credentials in an ignored `key.properties` or CI secret store, and never publish debug-signed builds to pilot users. The application ID is `com.repairquote.app`. The debug APK builds locally; the signed release APK and installation instructions remain open Stage 7 items.
+The application ID is `com.repairquote.app`. Release builds are configured by `mobile/android/app/build.gradle.kts` to read signing credentials from a properties file **outside version control**:
+
+- `REPAIRQUOTE_KEY_PROPERTIES` environment variable pointing at the properties file, or
+- the ignored `mobile/android/key.properties` file.
+
+A release task fails during Gradle configuration if neither file exists, or if `storeFile`, `storePassword`, `keyAlias`, or `keyPassword` is missing. Release builds never fall back to debug signing. Never commit keystores, `key.properties`, passwords, or debug-signed pilot builds.
+
+### Generate the keystore (once, operator machine)
+
+```bash
+KEYDIR="$HOME/.config/repairquote/android"
+mkdir -p -m 700 "$KEYDIR"
+keytool -genkeypair -v -storetype PKCS12 \
+  -keystore "$KEYDIR/repairquote-release.jks" \
+  -alias repairquote-release \
+  -keyalg RSA -keysize 4096 -validity 10000
+chmod 600 "$KEYDIR/repairquote-release.jks"
+```
+
+Answer the certificate prompts with real operator details and store the keystore password, key password, and a backup of the `.jks` file in the operator password manager/offline vault. Losing the keystore prevents updating an already installed app with the same application ID.
+
+Create the properties file with owner-only permissions:
+
+```bash
+cat > "$KEYDIR/key.properties" <<'EOF'
+storeFile=/absolute/path/to/repairquote-release.jks
+storePassword=<keystore password>
+keyAlias=repairquote-release
+keyPassword=<key password>
+EOF
+chmod 600 "$KEYDIR/key.properties"
+```
+
+`storeFile` can be absolute or relative to the properties file's directory. `git check-ignore -v mobile/android/key.properties` must confirm any in-repo fallback path is ignored.
+
+### JDK requirement
+
+Release lint runs through Android Gradle Plugin 9.3.1 and needs a HotSpot JDK 21 or newer. Tested locally with Oracle JDK 22.0.1:
+
+```bash
+flutter config --jdk-dir="/Library/Java/JavaVirtualMachines/jdk-22.jdk/Contents/Home"
+```
+
+The Android Studio bundled JBR 17 failed release lint with a `java.util.List.removeLast()` crash, and IBM Semeru 21 (OpenJ9 VM) failed with `Flight Recorder is not supported on this VM`. Debug builds still work with the default JDK.
+
+### Build and verify the release APK
+
+Release builds require an HTTPS API URL; HTTP URLs are rejected at app startup. Build with the real production/pilot endpoint:
+
+```bash
+cd mobile
+REPAIRQUOTE_KEY_PROPERTIES="$HOME/.config/repairquote/android/key.properties" \
+flutter build apk --release \
+  --dart-define=API_BASE_URL=https://api.example.org/api/v1 \
+  --dart-define=APP_ENV=production
+```
+
+Verify signature, manifest, and checksum before distribution:
+
+```bash
+BT="$HOME/Library/Android/sdk/build-tools/36.0.0"
+"$BT/apksigner" verify --verbose --print-certs build/app/outputs/flutter-apk/app-release.apk
+"$BT/aapt2" dump badging build/app/outputs/flutter-apk/app-release.apk | grep -E "^package:|targetSdkVersion"
+shasum -a 256 build/app/outputs/flutter-apk/app-release.apk
+```
+
+Expected: `apksigner` verifies the APK with the operator certificate, the package is `com.repairquote.app`, and `adb shell run-as com.repairquote.app id` fails because the release build is not debuggable. Record `versionName`/`versionCode`, commit, API environment, date, and SHA-256 in the distribution log outside Git.
+
+A local QA build made with a disposable outside-repo QA keystore, a placeholder `https://api.repairquote.invalid/api/v1` URL, and `APP_ENV=production` confirmed the pipeline and installed/launched on a physical vivo 1906 (Android 11); that placeholder build is **not** distributable because it cannot reach a real API. Replace the URL and use the production keystore for pilot distribution.
+
+### Pilot installation instructions
+
+1. Send the signed APK and its SHA-256 through the agreed pilot channel; do not publish debug builds.
+2. On the Android phone, allow installing unknown apps for the file manager/browser used to open the APK, verify the checksum, and install. If a debug build with a different signature is installed, uninstall `com.repairquote.app` first (this clears app data), or keep the same release keystore for upgrades.
+3. Launch RepairQuote, create an account or sign in, and confirm the API is reachable over HTTPS. Report the version code and checksum with any support request.
+4. The pilot uses direct APK distribution; Google Play signing/upload is not configured.
 
 ## 9. Backups and restore
 
-Encrypted PostgreSQL and image backups use `infra/backup/backup.sh` and `infra/backup/restore.sh`; see [infra/backup/README.md](../../infra/backup/README.md) for the runbook, passphrase handling, refusal guards, and the PostgreSQL 16 client `PATH` requirement. Backup artifacts, dumps, and passphrase files must stay outside the repository. A local restore drill passed on 2026-12-21; scheduling, off-host copies, and production key custody remain operator tasks.
+Encrypted PostgreSQL and image backups use `infra/backup/backup.sh` and `infra/backup/restore.sh`; see [infra/backup/README.md](../../infra/backup/README.md) for the runbook, passphrase handling, refusal guards, and the PostgreSQL 16 client `PATH` requirement. Backup artifacts, dumps, and passphrase files must stay outside the repository. A local restore drill passed on 2026-12-21; scheduling, off-host copies, and production key custody remain operator tasks. The pilot onboarding and weekly measurement plan is in [pilot_plan.md](pilot_plan.md); aggregate-report SQL lives in `infra/sql/pilot_metrics.sql`.
 
 ## 10. Common failures
 
@@ -260,6 +338,8 @@ Encrypted PostgreSQL and image backups use `infra/backup/backup.sh` and `infra/b
 - **Migration fails:** confirm `MIGRATION_DATABASE_URL`, migrator privileges, and migration order.
 - **Cleartext HTTP blocked on a physical device:** use a debug tunnel or HTTPS; release builds are HTTPS-only.
 - **Gradle download times out:** retry with a stable network. The wrapper pins Gradle 9.5.0.
+- **Release lint crashes on `java.util.List.removeLast()` or `Flight Recorder is not supported on this VM`:** use a HotSpot JDK 21/22 for `flutter build apk --release` (see section 8), not the Android Studio JBR 17 or an OpenJ9/Semeru JDK.
+- **Release build fails with “Release signing requires …”:** set `REPAIRQUOTE_KEY_PROPERTIES` to a readable `0600` properties file outside the repository or create ignored `mobile/android/key.properties`; verify the `storeFile` keystore exists. Release builds intentionally never fall back to debug keys.
 - **Flutter plugin conflict:** inspect `flutter pub deps` and resolve deliberately; do not blindly upgrade mid-stage.
 - **Image upload returns 5xx or images fail to load:** confirm `IMAGE_STORAGE_DIR` exists or can be created, is writable by the API process, and is not served directly by a web server.
 

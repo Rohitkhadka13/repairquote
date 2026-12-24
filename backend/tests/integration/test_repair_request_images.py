@@ -270,6 +270,12 @@ def test_upload_rejects_invalid_and_excessive_content(
     Image.new("RGB", (20, 20), (0, 0, 0)).save(gif, format="GIF")
     gif_response = upload_image(client, headers, draft["id"], gif.getvalue())
 
+    # Pillow CVE-2026-137940 involves ImageMath over crafted mode-I TIFF input;
+    # TIFF is not an accepted upload format.
+    tiff = io.BytesIO()
+    Image.new("I", (1, 1), -2147483648).save(tiff, format="TIFF")
+    tiff_response = upload_image(client, headers, draft["id"], tiff.getvalue())
+
     svg = upload_image(
         client,
         headers,
@@ -291,8 +297,9 @@ def test_upload_rejects_invalid_and_excessive_content(
     )
 
     assert unauthenticated.status_code == 401
-    for response in (text, gif_response, svg, corrupt):
+    for response in (text, gif_response, tiff_response, svg, corrupt):
         assert response.status_code == 415, response.text
+    assert tiff_response.json()["errors"][0]["code"] == "unsupported-format"
     assert empty.status_code == 422
     assert oversized_dimensions.status_code == 422
     assert oversized_dimensions.json()["errors"][0]["code"] == "image-too-large"
