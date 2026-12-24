@@ -1,6 +1,6 @@
 # RepairQuote — System Design
 
-- **Status:** Stages 1–6 implemented locally; Stage 7 hardening, device QA, release-signing pipeline, and pilot plan complete locally; production keystore/real HTTPS distribution, off-host backup custody, human accessibility/authorization review, and pilot remaining
+- **Status:** Stages 1–6 implemented locally; Stage 7 hardening, device QA, release-signing pipeline, and pilot plan complete locally; remote CI on `fa2af7d` green; production keystore/real HTTPS distribution, off-host backup custody, human accessibility/authorization review, and pilot remaining
 - **Last updated:** 2026-12-24
 - **Architecture:** Modular monolith
 

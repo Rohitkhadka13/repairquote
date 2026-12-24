@@ -1,7 +1,7 @@
 # Development Log
 
 - **Last updated:** 2026-12-24
-- **Current stage:** Stage 7 — hardening complete locally and pilot onboarding/measurement plan ready: hardening/body limits/docs/CORS, backup/restore drill, Pillow audit fix, 200% text-scale suite, physical-device Stages 5–6 smoke and offline/slow-network QA, signed release APK verification, and pilot plan are implemented and verified locally; production keystore/real HTTPS release distribution, human screen-reader/200% and authorization review, off-host backup scheduling, and the 3–5 shop pilot remain
+- **Current stage:** Stage 7 — hardening and local verification complete, pilot onboarding/measurement plan ready, and remote CI green on `fa2af7d` (run `51614073070`): hardening/body limits/docs/CORS, backup/restore drill, Pillow 13.0.0 upgrade with documented non-reachable CVE-2026-137940 audit exception pending an upstream fix, 200% text-scale suite, physical-device Stages 5–6 smoke and offline/slow-network QA, signed release APK verification, and pilot plan are implemented and verified locally; production keystore/real HTTPS release distribution, human screen-reader/200% and authorization review, off-host backup scheduling, and the 3–5 shop pilot remain
 - **Application code:** Flutter auth, catalogue, request, shop, quote, and notification flows plus FastAPI auth/users/catalogue/request/business/shop/quote/notification APIs and operator CLIs exist
 
 ## 2026-12-10 — Stage 0
@@ -503,7 +503,7 @@ Stage 7 — hardening and pilot:
 - Backend: `uv run pip-audit` reports no known vulnerabilities; `uv run ruff format --check .`, `uv run ruff check .`, and `uv run mypy app tests` are clean; `uv run pytest -q` reports `131 passed` against PostgreSQL 16.16.
 - Remote CI: GitHub Actions run #4 on `61d184e` completed successfully with both the Backend (including `pip-audit`) and Mobile jobs green.
 
-## 2026-12-21 — Stage 7 hardening (in progress)
+## 2026-12-21 — Stage 7 hardening
 
 ### Completed
 
@@ -568,7 +568,7 @@ Stage 7 — hardening and pilot:
 - Backend (only a TIFF-rejection assertion was added to tests): `uv run ruff format --check .` ("107 files already formatted"), `uv run ruff check .`, and `uv run mypy app tests` clean; `uv run pytest -q` reports `141 passed` against PostgreSQL 16.16; `uv run alembic check` reports no drift at `0006_quotes`; `uv run pip-audit --ignore-vuln CVE-2026-137940` reports no other known vulnerabilities (1 ignored, justification above).
 - Mobile: `dart format --output=none --set-exit-if-changed lib test` clean, `flutter analyze` no issues, `flutter test` reports `274 passed`; debug and signed release APK builds validated as above.
 - Pilot SQL: executed `infra/sql/pilot_metrics.sql` via PostgreSQL 16 `psql` against `repairquote` dev DB with a Dec 22–25 window; both aggregate result sets returned expected values.
-- Latest commit CI run is pending verification after push; the prior hardening commit CI is recorded green.
+- Remote CI: GitHub Actions run `51614073070` on `fa2af7d` completed with both jobs `success` (Backend 17/17 steps including Tests and Dependency audit; Mobile 11/11 steps including Analyze, Tests, and Build debug APK); the prior hardening commit CI is recorded green.
 - No credentials, keystores, APKs, signing properties, private images, or local DB data are tracked by Git; only placeholder `.env.example` files match sensitive-name scans.
 
 ### Environment notes and unverified items
