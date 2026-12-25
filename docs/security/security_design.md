@@ -1,6 +1,6 @@
 # RepairQuote — Security Design and Threat Model
 
-- **Status:** Stages 1–6 implemented locally; Stage 7 hardening, device QA, release-signing pipeline, and pilot plan complete locally; remote CI on `fa2af7d` green; production keystore/off-host backup custody, human accessibility/authorization review, and pilot remaining
+- **Status:** Stages 1–6 implemented locally; Stage 7 hardening, device QA, accessibility-guideline tests, release-signing pipeline, and pilot plan complete locally; remote CI on `fa2af7d` green; production keystore/off-host backup custody, human TalkBack/authorization review, and pilot remaining
 - **Last updated:** 2026-12-24
 - **Scope:** MVP Android app, FastAPI API, PostgreSQL, private image storage, operator CLI
 
@@ -262,5 +262,6 @@ Per-IP and per-user request limits are per-process in the MVP; production also a
 - [x] Dependency audit reviewed (`pip-audit --ignore-vuln CVE-2026-137940` passes with 1 ignored). Pillow `13.0.0` is the latest release and has no fix yet for CVE-2026-137940 (advisory published 2026-12-22; `ImageMath` divide/modulo on crafted mode-I TIFF). RepairQuote does not import/call `ImageMath`, accepts only JPEG/PNG/WebP, and rejects TIFF with `unsupported-format` (regression-tested); remove the ignore once a fixed Pillow release is adopted. Remote CI audit step applies the same explicit ignore.
 - [ ] Privacy policy, terms, and estimate disclaimers published.
 - [ ] Manual abuse/support process documented.
-- [ ] Screen-reader (TalkBack) and physical-device 200% visual pass completed; human end-of-Stage-6 authorization-matrix and quote state-machine review signed off.
+- [x] Automated accessibility guidelines verified (`mobile/test/widget/accessibility_test.dart`: Android tap-target, labeled-target, and WCAG text-contrast checks across primary screens, forms, sheets, and dialogs; welcome eyebrow contrast raised to 4.74:1).
+- [ ] Human screen-reader (TalkBack) and physical-device 200% visual pass completed; human end-of-Stage-6 authorization-matrix and quote state-machine review signed off.
 - [ ] Pilot onboarding/measurement completed per [pilot plan](../development/pilot_plan.md) (3–5 shops, 20–30 requests over four weeks, weekly aggregate metrics from `infra/sql/pilot_metrics.sql`, incident log).

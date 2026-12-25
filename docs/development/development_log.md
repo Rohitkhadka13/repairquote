@@ -1,7 +1,7 @@
 # Development Log
 
-- **Last updated:** 2026-12-24
-- **Current stage:** Stage 7 — hardening and local verification complete, pilot onboarding/measurement plan ready, and remote CI green on `fa2af7d` (run `51614073070`): hardening/body limits/docs/CORS, backup/restore drill, Pillow 13.0.0 upgrade with documented non-reachable CVE-2026-137940 audit exception pending an upstream fix, 200% text-scale suite, physical-device Stages 5–6 smoke and offline/slow-network QA, signed release APK verification, and pilot plan are implemented and verified locally; production keystore/real HTTPS release distribution, human screen-reader/200% and authorization review, off-host backup scheduling, and the 3–5 shop pilot remain
+- **Last updated:** 2026-12-25
+- **Current stage:** Stage 7 — hardening and local verification complete, pilot onboarding/measurement plan ready, and remote CI green on `fa2af7d` (run `51614073070`): hardening/body limits/docs/CORS, backup/restore drill, Pillow 13.0.0 upgrade with documented non-reachable CVE-2026-137940 audit exception pending an upstream fix, 200% text-scale suite, automated accessibility-guideline suite (Android tap targets, labels, WCAG text contrast), physical-device Stages 5–6 smoke and offline/slow-network QA, signed release APK verification, and pilot plan are implemented and verified locally; production keystore/real HTTPS release distribution, human TalkBack/200% and authorization review, off-host backup scheduling, and the 3–5 shop pilot remain
 - **Application code:** Flutter auth, catalogue, request, shop, quote, and notification flows plus FastAPI auth/users/catalogue/request/business/shop/quote/notification APIs and operator CLIs exist
 
 ## 2026-12-10 — Stage 0
@@ -593,6 +593,24 @@ Stage 7 — hardening and pilot:
 3. Complete human TalkBack, device 200% text, and remaining manual QA; perform the authorization/state-machine gate review.
 4. Schedule off-host encrypted backups and run an off-host restore drill.
 5. Onboard 3–5 pilot shops, start the four-week window, and record weekly metrics/incidents using `pilot_plan.md` and `infra/sql/pilot_metrics.sql`.
+
+## 2026-12-25 — Accessibility guideline hardening
+
+### Completed
+
+- Added `mobile/test/widget/accessibility_test.dart` with 14 widget tests that run Flutter's `androidTapTargetGuideline`, `labeledTapTargetGuideline`, and `textContrastGuideline` across auth (welcome, sign-in, registration), home with a submitted request, notifications, request wizard and catalogue picker modals, customer estimates/quote detail, shop onboarding, active shop inbox/request detail, shop quote form, shop estimates/quote detail, customer accept/decline sheets, pending-revision approval sheet, and shop withdraw confirmation dialog. Scrollable screens are checked at the top and after scrolling.
+- The contrast audit found the welcome hero eyebrow (`REPAIR ESTIMATES, WITHOUT THE RUNAROUND`) rendered in `AppColors.accent` (`#F2B441`) on `AppColors.primary` (`#0F6B5C`) at 3.47:1 for 11 px text, below WCAG AA 4.5:1. Added `AppColors.accentOnPrimary` (`#FFD98A`, 4.74:1 on primary) and applied it to the eyebrow. No tap-target or semantic-label failures were found.
+- Updated test strategy, roadmap, security/architecture status, setup, and README counts/evidence (mobile suite now 288 tests; the backend remains 141 tests).
+
+### Verification executed
+
+- Mobile: `dart format --output=none --set-exit-if-changed lib test` clean (214 files); `flutter analyze` no issues; `flutter test` reports `288 passed` (274 existing + 14 accessibility-guideline tests); debug and signed release QA APKs build (`apksigner verify` v2 signature passes), with the placeholder-host QA release APK remaining non-distributable.
+- Backend code was unchanged in this follow-up; the last backend run remains `141 passed` with clean Ruff/mypy, drift-free `alembic check` at `0006_quotes`, and `pip-audit --ignore-vuln CVE-2026-137940` with the documented non-reachable Pillow exception.
+
+### Environment notes and remaining items
+
+- Automated guideline tests do not replace a human TalkBack listening pass or physical-device 200% visual review; both remain open. The physical vivo 1906 was not connected via `adb` during this session (`adb devices` empty), and Docker remains unavailable locally.
+- Production release keystore/HTTPS endpoint distribution, off-host backup scheduling/restore drill and key custody, human authorization/state-machine review, and the 3–5 shop pilot remain operator/human tasks.
 
 ## Log rules
 

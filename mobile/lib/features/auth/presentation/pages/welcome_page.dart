@@ -191,7 +191,7 @@ class _HeroPanel extends StatelessWidget {
           Text(
             eyebrow.toUpperCase(),
             style: textTheme.labelSmall?.copyWith(
-              color: AppColors.accent,
+              color: AppColors.accentOnPrimary,
               fontWeight: FontWeight.w700,
               letterSpacing: 1.2,
             ),

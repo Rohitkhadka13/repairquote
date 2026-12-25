@@ -1,6 +1,6 @@
 # RepairQuote — Local Setup
 
-- **Status:** Stage 7 in progress; Stages 1–6 implemented and pushed to GitHub, hardening/backup/dependency/200% text-scale checks, physical-device Stages 5–6 smoke and offline/slow-network QA, release-signing pipeline, signed release APK verification, and the pilot onboarding/measurement plan are complete locally; remote CI run `51614073070` on `fa2af7d` green; production keystore, remaining manual/off-host/pilot tasks pending
+- **Status:** Stage 7 in progress; Stages 1–6 implemented and pushed to GitHub, hardening/backup/dependency/200% text-scale and automated accessibility-guideline checks, physical-device Stages 5–6 smoke and offline/slow-network QA, release-signing pipeline, signed release APK verification, and the pilot onboarding/measurement plan are complete locally; remote CI run `51614073070` on `fa2af7d` green; production keystore, remaining manual/off-host/pilot tasks pending
 - **Last updated:** 2026-12-24
 - **Platforms:** macOS or Linux for development; Android app and PostgreSQL-backed API
 
