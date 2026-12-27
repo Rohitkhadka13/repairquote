@@ -139,6 +139,18 @@ void main() {
       find.byKey(const ValueKey('wizard-device-continue')),
     );
     expect(find.text('Step 2 of 4'), findsOneWidget);
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey('wizard-category-battery-replacement')),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Photos (optional)'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Photos (optional)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('customer estimates list and quote detail render at 200%', (

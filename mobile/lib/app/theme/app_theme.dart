@@ -77,6 +77,10 @@ abstract final class AppTheme {
           side: const BorderSide(color: AppColors.border),
         ),
       ),
+      inputDecorationTheme: const InputDecorationThemeData(
+        helperMaxLines: 3,
+        errorMaxLines: 3,
+      ),
       dividerTheme: const DividerThemeData(
         color: AppColors.border,
         thickness: 1,

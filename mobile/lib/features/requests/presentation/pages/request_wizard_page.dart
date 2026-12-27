@@ -609,6 +609,7 @@ class _ProblemStepState extends State<_ProblemStep> {
                 helperText: l10n.wizardDescriptionHelper(
                   count: _description.text.runes.length,
                 ),
+                helperMaxLines: 3,
                 alignLabelWithHint: true,
                 border: const OutlineInputBorder(),
                 counterText: '',
@@ -620,12 +621,15 @@ class _ProblemStepState extends State<_ProblemStep> {
             ],
             const SizedBox(height: AppSpacing.xl),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  l10n.wizardPhotoTitle,
-                  style: Theme.of(context).textTheme.titleMedium,
+                Expanded(
+                  child: Text(
+                    l10n.wizardPhotoTitle,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
-                const Spacer(),
+                const SizedBox(width: AppSpacing.sm),
                 Text(
                   l10n.wizardPhotoSlotCount(count: state.photoCount),
                   style: Theme.of(context).textTheme.bodySmall,
@@ -860,12 +864,15 @@ class _ReviewStep extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              l10n.wizardReviewPhotos,
-              style: Theme.of(context).textTheme.titleMedium,
+            Expanded(
+              child: Text(
+                l10n.wizardReviewPhotos,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
             ),
-            const Spacer(),
+            const SizedBox(width: AppSpacing.sm),
             Text(
               l10n.requestsPhotoCount(count: state.photoCount),
               style: Theme.of(context).textTheme.bodySmall,
@@ -1290,6 +1297,7 @@ class _CustomDeviceFieldState extends State<_CustomDeviceField> {
         labelText: widget.label,
         hintText: widget.hint,
         helperText: widget.helper,
+        helperMaxLines: 3,
         counterText: '',
       ),
       onChanged: widget.onChanged,

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/theme/app_spacing.dart';
+import '../../../../core/widgets/label_value_row.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../requests/presentation/request_formatters.dart';
 import '../../domain/quote_models.dart';
@@ -23,24 +24,11 @@ class QuoteDetailRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: labelWidth,
-          child: Text(
-            label,
-            style: textTheme.labelMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-        Expanded(
-          child: Text(value, key: valueKey, style: textTheme.bodyMedium),
-        ),
-      ],
+    return LabelValueRow(
+      label: label,
+      value: value,
+      labelWidth: labelWidth,
+      valueKey: valueKey,
     );
   }
 }

@@ -22,6 +22,10 @@ void main() {
     await tester.enterText(fields.at(2), '9812345678');
     await tester.enterText(fields.at(3), 'correct horse battery staple');
 
+    await tester.ensureVisible(
+      find.widgetWithText(FilledButton, 'Create account'),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
     await tester.pumpAndSettle();
 

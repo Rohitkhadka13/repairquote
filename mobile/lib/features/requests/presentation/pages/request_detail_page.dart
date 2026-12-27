@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_spacing.dart';
+import '../../../../core/widgets/label_value_row.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../quotes/domain/quote_repository.dart';
 import '../../../quotes/presentation/widgets/request_quotes_entry.dart';
@@ -340,23 +341,7 @@ class _DetailRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 92,
-          child: Text(
-            label,
-            style: textTheme.labelMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-        Expanded(child: Text(value, style: textTheme.bodyMedium)),
-      ],
-    );
+    return LabelValueRow(label: label, value: value, labelWidth: 92);
   }
 }
 
