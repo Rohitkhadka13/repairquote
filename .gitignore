@@ -65,6 +65,10 @@ test-results/
 integration_test/failures/
 screenshots/
 
+# Published documentation screenshots (see docs/screenshots/README.md)
+!docs/screenshots/
+!docs/screenshots/**
+
 # Build outputs
 dist/
 build/
